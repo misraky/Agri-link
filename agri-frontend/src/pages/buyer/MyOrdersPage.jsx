@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { orderApi } from '../../api/orderApi';
 import { AsyncButton } from '../../components/AsyncButton';
 import { DataStateWrapper } from '../../components/DataStateWrapper';
 import { StatusBadge } from '../../components/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
-import { formatAddisDateTime, formatCurrencyEtb } from '../../utils/formatters';
+import {
+  buildOrderDisplayNumberMap,
+  formatAddisDateTime,
+  formatCurrencyEtb,
+  isRemovableOrderStatus,
+} from '../../utils/formatters';
 
 export function MyOrdersPage() {
   const { token } = useAuth();
@@ -15,6 +20,8 @@ export function MyOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
+
+  const orderNumbers = useMemo(() => buildOrderDisplayNumberMap(orders), [orders]);
 
   const loadOrders = useCallback(async (signal) => {
     setLoading(true);
@@ -51,9 +58,31 @@ export function MyOrdersPage() {
     try {
       const updated = await orderApi.transition(token, orderId, 'CANCELLED', 'Cancelled by buyer');
       await loadOrders();
-      await inspectOrder(updated);
+      if (!statusFilter || statusFilter === updated.status) {
+        await inspectOrder(updated);
+      } else if (selected?.id === orderId) {
+        setSelected(null);
+        setHistory([]);
+      }
     } catch (err) {
       setError(err.message || 'Could not cancel order.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const removeOrder = async (orderId) => {
+    setBusyId(orderId);
+    setError('');
+    try {
+      await orderApi.remove(token, orderId);
+      if (selected?.id === orderId) {
+        setSelected(null);
+        setHistory([]);
+      }
+      await loadOrders();
+    } catch (err) {
+      setError(err.message || 'Could not remove order.');
     } finally {
       setBusyId(null);
     }
@@ -65,7 +94,15 @@ export function MyOrdersPage() {
       <div className="card row-flex">
         <div className="form-field" style={{ width: 200, marginBottom: 0 }}>
           <label htmlFor="buyer-order-status">Filter by Status</label>
-          <select id="buyer-order-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select
+            id="buyer-order-status"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setSelected(null);
+              setHistory([]);
+            }}
+          >
             <option value="">All</option>
             <option value="PENDING">PENDING</option>
             <option value="ACCEPTED">ACCEPTED</option>
@@ -92,7 +129,7 @@ export function MyOrdersPage() {
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id}>
-                  <td>#{o.id.slice(0, 8)}</td>
+                  <td>{orderNumbers.has(o.id) ? `#${orderNumbers.get(o.id)}` : '—'}</td>
                   <td>{o.sellerName}</td>
                   <td><StatusBadge status={o.status} /></td>
                   <td>{formatCurrencyEtb(o.totalAmount)}</td>
@@ -104,6 +141,11 @@ export function MyOrdersPage() {
                         Cancel
                       </AsyncButton>
                     ) : null}
+                    {isRemovableOrderStatus(o.status) ? (
+                      <AsyncButton className="btn btn-danger btn-sm" loading={busyId === o.id} onClick={() => removeOrder(o.id)}>
+                        Remove
+                      </AsyncButton>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -112,9 +154,11 @@ export function MyOrdersPage() {
         </div>
       </DataStateWrapper>
 
-      {selected ? (
+      {selected && orders.some((o) => o.id === selected.id) ? (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Order #{selected.id.slice(0, 8)} — Items & History</h2>
+          <h2 style={{ marginTop: 0 }}>
+            {orderNumbers.has(selected.id) ? `Order #${orderNumbers.get(selected.id)}` : `${selected.status} Order`} — Items & History
+          </h2>
           <ul>
             {selected.items.map((it) => (
               <li key={it.id}>{it.productName}: {it.quantity} {it.unit} × {formatCurrencyEtb(it.unitPrice)} = {formatCurrencyEtb(it.lineTotal)}</li>

@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { orderApi } from '../../api/orderApi';
 import { AsyncButton } from '../../components/AsyncButton';
 import { DataStateWrapper } from '../../components/DataStateWrapper';
 import { StatusBadge } from '../../components/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
-import { formatAddisDateTime, formatCurrencyEtb } from '../../utils/formatters';
+import {
+  buildOrderDisplayNumberMap,
+  formatAddisDateTime,
+  formatCurrencyEtb,
+  isRemovableOrderStatus,
+} from '../../utils/formatters';
 
 export function IncomingOrdersPage() {
   const { token } = useAuth();
@@ -15,6 +20,9 @@ export function IncomingOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+
+  const orderNumbers = useMemo(() => buildOrderDisplayNumberMap(orders), [orders]);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -59,6 +67,23 @@ export function IncomingOrdersPage() {
     }
   };
 
+  const removeOrder = async (orderId) => {
+    setBusyId(orderId);
+    setError('');
+    try {
+      await orderApi.remove(token, orderId);
+      if (selected?.id === orderId) {
+        setSelected(null);
+        setHistory([]);
+      }
+      await loadOrders();
+    } catch (err) {
+      setError(err.message || 'Could not remove order.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div>
       <h1 style={{ marginTop: 0 }}>Incoming Purchase Requests</h1>
@@ -73,19 +98,24 @@ export function IncomingOrdersPage() {
                 <th>Status</th>
                 <th>Total</th>
                 <th>Created</th>
-                <th>Inspect</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id}>
-                  <td>#{o.id.slice(0, 8)}</td>
+                  <td>{orderNumbers.has(o.id) ? `#${orderNumbers.get(o.id)}` : '—'}</td>
                   <td>{o.buyerName}</td>
                   <td><StatusBadge status={o.status} /></td>
                   <td>{formatCurrencyEtb(o.totalAmount)}</td>
                   <td>{formatAddisDateTime(o.createdAt)}</td>
-                  <td>
+                  <td style={{ display: 'flex', gap: 6 }}>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => selectOrder(o)}>Open</button>
+                    {isRemovableOrderStatus(o.status) ? (
+                      <AsyncButton className="btn btn-danger btn-sm" loading={busyId === o.id} onClick={() => removeOrder(o.id)}>
+                        Remove
+                      </AsyncButton>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -94,9 +124,11 @@ export function IncomingOrdersPage() {
         </div>
       </DataStateWrapper>
 
-      {selected ? (
+      {selected && orders.some((o) => o.id === selected.id) ? (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Order #{selected.id.slice(0, 8)} — <StatusBadge status={selected.status} /></h2>
+          <h2 style={{ marginTop: 0 }}>
+            {orderNumbers.has(selected.id) ? `Order #${orderNumbers.get(selected.id)}` : 'Order'} — <StatusBadge status={selected.status} />
+          </h2>
           <p><strong>Buyer:</strong> {selected.buyerName} {selected.note ? `· Note: ${selected.note}` : ''}</p>
           <ul>
             {selected.items.map((it) => (

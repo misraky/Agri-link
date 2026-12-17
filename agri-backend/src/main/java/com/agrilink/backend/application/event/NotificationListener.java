@@ -4,6 +4,8 @@ import com.agrilink.backend.application.event.DomainEvents.*;
 import com.agrilink.backend.application.service.NotificationService;
 import com.agrilink.common.enums.NotificationType;
 import com.agrilink.common.enums.OrderStatus;
+import com.agrilink.domain.port.OrderRepositoryPort;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,9 +23,11 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class NotificationListener {
     private static final Logger log = LoggerFactory.getLogger(NotificationListener.class);
     private final NotificationService notificationService;
+    private final OrderRepositoryPort orderRepo;
 
-    public NotificationListener(NotificationService notificationService) {
+    public NotificationListener(NotificationService notificationService, OrderRepositoryPort orderRepo) {
         this.notificationService = notificationService;
+        this.orderRepo = orderRepo;
     }
 
     @Async("agrilinkTaskExecutor")
@@ -31,11 +35,13 @@ public class NotificationListener {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onOrderPlaced(OrderPlacedEvent event) {
         try {
+            List<UUID> activeSellerIds = orderRepo.findActiveOrderIdsBySellerId(event.sellerId());
+            int orderNum = resolveOrderNumber(activeSellerIds, event.orderId());
             notificationService.create(
                     event.sellerId(),
                     NotificationType.ORDER_PLACED,
                     "New purchase request received",
-                    "Order #" + shortId(event.orderId()) + " for ETB " + event.totalAmount() + " is awaiting your review.",
+                    "Order #" + orderNum + " for ETB " + event.totalAmount() + " is awaiting your review.",
                     "ORDER",
                     event.orderId()
             );
@@ -49,24 +55,66 @@ public class NotificationListener {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onOrderStatusChanged(OrderStatusChangedEvent event) {
         try {
-            UUID recipient = event.changedBy().equals(event.sellerId()) ? event.buyerId() : event.sellerId();
-            if (event.newStatus() == OrderStatus.CANCELLED && event.changedBy().equals(event.buyerId())) {
-                recipient = event.sellerId();
-            } else if (event.newStatus() == OrderStatus.CANCELLED && !event.changedBy().equals(event.sellerId())) {
-                // Admin cancellation notifies both buyer and seller
-                notificationService.create(event.buyerId(), NotificationType.ORDER_STATUS_CHANGED,
-                        "Order status updated", "Order #" + shortId(event.orderId()) + " is now " + event.newStatus() + ".",
-                        "ORDER", event.orderId());
-                notificationService.create(event.sellerId(), NotificationType.ORDER_STATUS_CHANGED,
-                        "Order status updated", "Order #" + shortId(event.orderId()) + " is now " + event.newStatus() + ".",
-                        "ORDER", event.orderId());
+            List<UUID> activeSellerIds = orderRepo.findActiveOrderIdsBySellerId(event.sellerId());
+            int activeSellerCount = activeSellerIds.size();
+
+            if (event.newStatus() == OrderStatus.CANCELLED && !event.changedBy().equals(event.sellerId())) {
+                if (event.changedBy().equals(event.buyerId())) {
+                    notificationService.create(
+                            event.sellerId(),
+                            NotificationType.ORDER_STATUS_CHANGED,
+                            "Order status updated",
+                            "Order cancelled by buyer. Active orders: " + activeSellerCount + ".",
+                            "ORDER",
+                            event.orderId()
+                    );
+                } else {
+                    // Admin cancellation notifies both buyer and seller
+                    notificationService.create(
+                            event.buyerId(),
+                            NotificationType.ORDER_STATUS_CHANGED,
+                            "Order status updated",
+                            "Your order was updated to CANCELLED.",
+                            "ORDER",
+                            event.orderId()
+                    );
+                    notificationService.create(
+                            event.sellerId(),
+                            NotificationType.ORDER_STATUS_CHANGED,
+                            "Order status updated",
+                            "Order updated to CANCELLED by admin. Active orders: " + activeSellerCount + ".",
+                            "ORDER",
+                            event.orderId()
+                    );
+                }
                 return;
             }
+
+            UUID recipient = event.changedBy().equals(event.sellerId()) ? event.buyerId() : event.sellerId();
+            if (event.newStatus() == OrderStatus.CANCELLED || event.newStatus() == OrderStatus.REJECTED) {
+                String message = recipient.equals(event.sellerId())
+                        ? "Order transitioned to " + event.newStatus() + ". Active orders: " + activeSellerCount + "."
+                        : "Your order was " + event.newStatus() + " by the seller.";
+                notificationService.create(
+                        recipient,
+                        NotificationType.ORDER_STATUS_CHANGED,
+                        "Order status updated",
+                        message,
+                        "ORDER",
+                        event.orderId()
+                );
+                return;
+            }
+
+            List<UUID> recipientActiveIds = recipient.equals(event.sellerId())
+                    ? activeSellerIds
+                    : orderRepo.findActiveOrderIdsByBuyerId(event.buyerId());
+            int orderNum = resolveOrderNumber(recipientActiveIds, event.orderId());
             notificationService.create(
                     recipient,
                     NotificationType.ORDER_STATUS_CHANGED,
                     "Order status updated",
-                    "Order #" + shortId(event.orderId()) + " transitioned to " + event.newStatus() + ".",
+                    "Order #" + orderNum + " transitioned to " + event.newStatus() + ".",
                     "ORDER",
                     event.orderId()
             );
@@ -129,7 +177,8 @@ public class NotificationListener {
         }
     }
 
-    private String shortId(UUID id) {
-        return id.toString().substring(0, 8);
+    private int resolveOrderNumber(List<UUID> orderedActiveIds, UUID orderId) {
+        int idx = orderedActiveIds.indexOf(orderId);
+        return idx >= 0 ? idx + 1 : Math.max(1, orderedActiveIds.size());
     }
 }

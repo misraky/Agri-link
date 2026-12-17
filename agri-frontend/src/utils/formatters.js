@@ -33,3 +33,45 @@ export function triggerBlobDownload(blob, filename) {
 export function validateEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
 }
+
+export function isRemovableOrderStatus(status) {
+  return status === 'CANCELLED' || status === 'REJECTED';
+}
+
+export function buildOrderDisplayNumberMap(orders = []) {
+  const activeOrders = orders.filter((order) => !isRemovableOrderStatus(order.status));
+  const map = new Map();
+  activeOrders.forEach((order, index) => {
+    map.set(order.id, activeOrders.length - index);
+  });
+  return map;
+}
+
+export function formatNotificationMessage(notification, activeOrderNumbers, orderStatusById) {
+  const raw = String(notification?.message || '');
+  if (notification?.referenceType !== 'ORDER' || !notification?.referenceId) {
+    return raw;
+  }
+
+  const orderNum = activeOrderNumbers?.get(notification.referenceId);
+  if (orderNum != null) {
+    return raw.replace(/Order\s+#[0-9a-f]+\b/gi, `Order #${orderNum}`);
+  }
+
+  if (/Order\s+#[0-9a-f]+\b/i.test(raw)) {
+    const status = orderStatusById?.get(notification.referenceId);
+    const stripped = raw.replace(/Order\s+#[0-9a-f]+\b/gi, 'Order');
+    if (status === 'REJECTED' || /\bREJECTED\b/i.test(raw)) {
+      return stripped.replace(/\bis awaiting your review\.?/i, '(rejected).');
+    }
+    if (status === 'CANCELLED' || /\bCANCELLED\b/i.test(raw)) {
+      return stripped.replace(/\bis awaiting your review\.?/i, '(cancelled).');
+    }
+    if (orderStatusById && !orderStatusById.has(notification.referenceId)) {
+      return stripped.replace(/\bis awaiting your review\.?/i, '(removed).');
+    }
+    return stripped;
+  }
+
+  return raw;
+}

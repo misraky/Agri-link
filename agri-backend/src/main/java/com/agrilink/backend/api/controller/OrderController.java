@@ -52,4 +52,10 @@ public class OrderController {
                                     @Valid @RequestBody TransitionOrderRequest request) {
         return orderService.transitionStatus(principal.id(), principal.role(), id, request);
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
+        orderService.deleteOrder(principal.id(), principal.role(), id);
+    }
 }

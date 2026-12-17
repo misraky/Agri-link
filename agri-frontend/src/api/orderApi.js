@@ -10,4 +10,5 @@ export const orderApi = {
   history: (token, id, signal) => apiRequest(`/api/orders/${id}/history`, { token, signal }),
   transition: (token, id, targetStatus, reason) =>
     apiRequest(`/api/orders/${id}/status`, { method: 'PATCH', token, body: { targetStatus, reason } }),
+  remove: (token, id) => apiRequest(`/api/orders/${id}`, { method: 'DELETE', token }),
 };

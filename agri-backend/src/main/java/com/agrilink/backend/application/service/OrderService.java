@@ -152,6 +152,15 @@ public class OrderService {
         return DtoMapper.toOrderResponse(saved);
     }
 
+    @Transactional
+    public void deleteOrder(UUID actorId, Role actorRole, UUID orderId) {
+        Order existing = loadAuthorizedOrder(actorId, actorRole, orderId);
+        if (existing.status() != OrderStatus.CANCELLED && existing.status() != OrderStatus.REJECTED) {
+            throw new ConflictException("ORDER_NOT_REMOVABLE", "Only cancelled or rejected orders can be removed.");
+        }
+        orderRepo.deleteById(orderId);
+    }
+
     private Order loadAuthorizedOrder(UUID userId, Role role, UUID orderId) {
         Order order = orderRepo.findById(orderId)
                 .orElseThrow(() -> new NotFoundException("Order not found."));

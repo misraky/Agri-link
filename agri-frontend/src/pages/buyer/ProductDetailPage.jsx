@@ -94,10 +94,10 @@ export function ProductDetailPage() {
               </div>
             ) : null}
             <p>{product.description || 'No additional description provided.'}</p>
-            <p style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--gold-dark)' }}>
+            <p style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--green-dark)' }}>
               {formatCurrencyEtb(product.price)} per {product.unit} (Available: {product.quantity} {product.unit})
             </p>
-            <div className="card" style={{ background: 'var(--cream)' }}>
+            <div className="card" style={{ background: 'var(--sage-bg)' }}>
               <strong>Seller Information</strong>
               <div>{product.seller?.businessName || product.seller?.fullName}</div>
               <div style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>

@@ -36,8 +36,8 @@ export function ProductCard({ product }) {
             <span style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>{product.categoryName}</span>
           )}
         </div>
-        <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem', color: 'var(--navy)' }}>{product.name}</h3>
-        <div style={{ fontWeight: 700, color: 'var(--gold-dark)' }}>
+        <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem', color: 'var(--ink)' }}>{product.name}</h3>
+        <div style={{ fontWeight: 700, color: 'var(--green-dark)' }}>
           {formatCurrencyEtb(product.price)} / {product.unit}
         </div>
         <div style={{ fontSize: '0.88rem', color: 'var(--muted)', marginTop: 4 }}>

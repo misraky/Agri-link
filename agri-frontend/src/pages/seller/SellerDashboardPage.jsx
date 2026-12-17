@@ -35,14 +35,14 @@ export function SellerDashboardPage() {
       <h1 style={{ marginTop: 0 }}>Seller Dashboard</h1>
       <DataStateWrapper loading={loading} error={error}>
         <div className="grid-cards">
-          <div className="card">
+          <div className="card stat-card">
             <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>Pending Orders</h2>
-            <p style={{ fontSize: '2rem', fontWeight: 700, margin: '8px 0', color: 'var(--navy)' }}>{pendingCount}</p>
+            <p className="stat-value">{pendingCount}</p>
             <Link to="/seller/orders" className="btn btn-primary btn-sm">Review Incoming Orders</Link>
           </div>
-          <div className="card">
+          <div className="card stat-card">
             <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>Low-Stock Alerts</h2>
-            <p style={{ fontSize: '2rem', fontWeight: 700, margin: '8px 0', color: lowStock.length > 0 ? 'var(--warn)' : 'var(--gold-dark)' }}>
+            <p className="stat-value" style={{ color: lowStock.length > 0 ? 'var(--warn)' : 'var(--green-dark)' }}>
               {lowStock.length}
             </p>
             <Link to="/seller/products" className="btn btn-secondary btn-sm">Manage Catalogue</Link>

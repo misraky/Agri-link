@@ -10,6 +10,7 @@ import com.agrilink.common.enums.OrderStatus;
 import com.agrilink.common.enums.ProductStatus;
 import com.agrilink.common.enums.Role;
 import com.agrilink.common.enums.Unit;
+import com.agrilink.domain.exception.ConflictException;
 import com.agrilink.domain.exception.InsufficientStockException;
 import com.agrilink.domain.model.*;
 import com.agrilink.domain.port.OrderRepositoryPort;
@@ -66,6 +67,40 @@ class OrderServiceUnitTest {
                 new TransitionOrderRequest(OrderStatus.REJECTED, "Out of grade A"));
         assertEquals(OrderStatus.REJECTED, rejected.status());
         assertEquals(new BigDecimal("20"), productPort.findById(productId).orElseThrow().quantity());
+
+        // Seller can remove rejected order
+        service.deleteOrder(sellerId, Role.SELLER, orderResp.id());
+        assertTrue(orderPort.findById(orderResp.id()).isEmpty());
+    }
+
+    @Test
+    void deleteOrderAllowsOnlyCancelledOrRejected() {
+        UUID sellerId = UUID.randomUUID();
+        UUID buyerId = UUID.randomUUID();
+        UUID productId = UUID.randomUUID();
+
+        InMemoryProductPort productPort = new InMemoryProductPort();
+        productPort.save(new Product(
+                productId, sellerId, "Seller", "+251900000", "Awi Farm", "Injibara",
+                UUID.randomUUID(), "Cereals", "Teff", "Clean white teff",
+                new BigDecimal("100.00"), new BigDecimal("20"), Unit.KG, "Injibara",
+                ProductStatus.ACTIVE, 5, 0L, Instant.now(), List.of()
+        ));
+        InMemoryOrderPort orderPort = new InMemoryOrderPort();
+        OrderService service = new OrderService(orderPort, productPort, e -> {});
+
+        var orderResp = service.placeOrder(buyerId, new PlaceOrderRequest(
+                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("2"))), null, "del-tok-1"
+        ));
+
+        assertThrows(ConflictException.class, () -> service.deleteOrder(buyerId, Role.BUYER, orderResp.id()));
+
+        service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
+                new TransitionOrderRequest(OrderStatus.CANCELLED, "No longer needed"));
+        service.deleteOrder(buyerId, Role.BUYER, orderResp.id());
+
+        assertTrue(orderPort.findById(orderResp.id()).isEmpty());
+        assertTrue(orderPort.findHistoryByOrderId(orderResp.id()).isEmpty());
     }
 
     static class InMemoryProductPort implements ProductRepositoryPort {
@@ -118,9 +153,15 @@ class OrderServiceUnitTest {
         @Override public List<OrderStatusHistory> findHistoryByOrderId(UUID id) {
             return history.stream().filter(h -> h.orderId().equals(id)).toList();
         }
+        @Override public void deleteById(UUID id) {
+            orders.remove(id);
+            history.removeIf(h -> h.orderId().equals(id));
+        }
         @Override public List<Order> findByBuyerId(UUID b, OrderStatus s) { return List.of(); }
         @Override public List<Order> findBySellerId(UUID se, OrderStatus s) { return List.of(); }
         @Override public List<Order> findAll(OrderStatus s) { return List.of(); }
+        @Override public List<UUID> findActiveOrderIdsBySellerId(UUID se) { return List.of(); }
+        @Override public List<UUID> findActiveOrderIdsByBuyerId(UUID b) { return List.of(); }
         @Override public List<SalesReportRow> aggregateSales(UUID s, String g, Instant f, Instant t) { return List.of(); }
         @Override public List<OrdersByStatusRow> aggregateByStatus(UUID s, Instant f, Instant t) { return List.of(); }
         @Override public long countAll() { return orders.size(); }

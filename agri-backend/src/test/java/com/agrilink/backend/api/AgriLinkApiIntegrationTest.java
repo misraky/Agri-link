@@ -232,6 +232,14 @@ class AgriLinkApiIntegrationTest {
             Thread.sleep(50);
         }
         assertTrue(notifRepo.countUnread(sellerId) > beforeFailNotif);
+        String sellerNotifsJson = mvc.perform(get("/api/notifications")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode notifArray = mapper.readTree(sellerNotifsJson);
+        String latestMessage = notifArray.get(0).get("message").asText();
+        assertEquals("Order #1 for ETB 600.00 is awaiting your review.", latestMessage);
+        assertFalse(latestMessage.contains(orderId.toString().substring(0, 8)));
 
         // Duplicate submission token rejected
         mvc.perform(post("/api/orders")
@@ -272,6 +280,77 @@ class AgriLinkApiIntegrationTest {
         String csvBody = csvRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertTrue(csvBody.startsWith("\uFEFFgroup_key,group_label,total_revenue_etb"));
         assertTrue(csvBody.contains("600.00"));
+
+        // Completed order cannot be removed
+        mvc.perform(delete("/api/orders/" + orderId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ORDER_NOT_REMOVABLE"));
+
+        // Buyer cancels a pending order and removes it
+        String cancelOrderJson = mvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new PlaceOrderRequest(
+                                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("2"))),
+                                null, "cancel-del-1"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID cancelOrderId = UUID.fromString(mapper.readTree(cancelOrderJson).get("id").asText());
+
+        mvc.perform(delete("/api/orders/" + cancelOrderId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ORDER_NOT_REMOVABLE"));
+
+        long beforeCancelNotifs = notifRepo.countUnread(sellerId);
+        mvc.perform(patch("/api/orders/" + cancelOrderId + "/status")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new TransitionOrderRequest(OrderStatus.CANCELLED, "Changed mind"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        long cancelDeadline = System.currentTimeMillis() + 3000;
+        while (notifRepo.countUnread(sellerId) <= beforeCancelNotifs && System.currentTimeMillis() < cancelDeadline) {
+            Thread.sleep(50);
+        }
+        String afterCancelNotifs = mvc.perform(get("/api/notifications")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<String> notifMessages = new ArrayList<>();
+        mapper.readTree(afterCancelNotifs).forEach(n -> notifMessages.add(n.get("message").asText()));
+        assertTrue(notifMessages.contains("Order cancelled by buyer. Active orders: 1."));
+        assertTrue(notifMessages.stream().noneMatch(m -> m.contains(cancelOrderId.toString().substring(0, 8))));
+
+        mvc.perform(delete("/api/orders/" + cancelOrderId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/orders/" + cancelOrderId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isNotFound());
+
+        // Seller rejects a pending order and removes it
+        String rejectOrderJson = mvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new PlaceOrderRequest(
+                                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("1"))),
+                                null, "reject-del-1"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID rejectOrderId = UUID.fromString(mapper.readTree(rejectOrderJson).get("id").asText());
+
+        mvc.perform(patch("/api/orders/" + rejectOrderId + "/status")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new TransitionOrderRequest(OrderStatus.REJECTED, "Out of stock"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
+
+        mvc.perform(delete("/api/orders/" + rejectOrderId).header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/orders/" + rejectOrderId).header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isNotFound());
     }
 
     @Test

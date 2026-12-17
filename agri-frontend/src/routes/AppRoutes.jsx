@@ -12,7 +12,6 @@ import { SellerDashboardPage } from '../pages/seller/SellerDashboardPage';
 import { MyProductsPage } from '../pages/seller/MyProductsPage';
 import { IncomingOrdersPage } from '../pages/seller/IncomingOrdersPage';
 import { ReportsPage } from '../pages/seller/ReportsPage';
-import { ImportProductsPage } from '../pages/seller/ImportProductsPage';
 import { CategoriesPage } from '../pages/admin/CategoriesPage';
 import { UsersPage } from '../pages/admin/UsersPage';
 import { ModerationPage } from '../pages/admin/ModerationPage';
@@ -39,7 +38,7 @@ export function AppRoutes() {
         <Route path="/seller/products" element={<ProtectedRoute allowedRoles={['SELLER']}><MyProductsPage /></ProtectedRoute>} />
         <Route path="/seller/orders" element={<ProtectedRoute allowedRoles={['SELLER']}><IncomingOrdersPage /></ProtectedRoute>} />
         <Route path="/seller/reports" element={<ProtectedRoute allowedRoles={['SELLER']}><ReportsPage /></ProtectedRoute>} />
-        <Route path="/seller/import" element={<ProtectedRoute allowedRoles={['SELLER']}><ImportProductsPage /></ProtectedRoute>} />
+        <Route path="/seller/import" element={<ProtectedRoute allowedRoles={['SELLER']}><Navigate to="/seller/products" replace /></ProtectedRoute>} />
 
         <Route path="/admin/categories" element={<ProtectedRoute allowedRoles={['ADMIN']}><CategoriesPage /></ProtectedRoute>} />
         <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['ADMIN']}><UsersPage /></ProtectedRoute>} />

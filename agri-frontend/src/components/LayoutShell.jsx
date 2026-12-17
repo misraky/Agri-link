@@ -3,8 +3,15 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBasket } from '../context/BasketContext';
 import { useNotificationPolling } from '../hooks/useNotificationPolling';
+import { BrandMark } from './BrandMark';
 import { NotificationBell } from './NotificationBell';
 import { UserProfileDropdown } from './UserProfileDropdown';
+
+const ROLE_LABELS = {
+  BUYER: 'Buyer Portal',
+  SELLER: 'Seller Portal',
+  ADMIN: 'Admin Portal',
+};
 
 const ICONS = {
   browse: (
@@ -98,7 +105,6 @@ const NAV_BY_ROLE = {
     { to: '/seller/products', label: 'My Products', icon: 'products' },
     { to: '/seller/orders', label: 'Incoming Orders', icon: 'orders' },
     { to: '/seller/reports', label: 'Sales & Reports', icon: 'reports' },
-    { to: '/seller/import', label: 'Import CSV', icon: 'upload' },
     { to: '/notifications', label: 'Notifications', icon: 'bell' },
     { to: '/profile', label: 'Profile', icon: 'user' },
   ],
@@ -236,8 +242,11 @@ export function LayoutShell() {
             </svg>
           </button>
           <span className="topbar-brand">
-            <span className="topbar-brand-dot" aria-hidden="true" />
-            AgriLink
+            <BrandMark size={26} />
+            <span>AgriLink</span>
+            {role && ROLE_LABELS[role] ? (
+              <span className="topbar-role-pill">{ROLE_LABELS[role]}</span>
+            ) : null}
           </span>
         </div>
         <div className="topbar-actions">

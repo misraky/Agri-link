@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { productApi } from '../../api/productApi';
 import { AsyncButton } from '../../components/AsyncButton';
 import { DataStateWrapper } from '../../components/DataStateWrapper';
@@ -22,6 +22,12 @@ export function MyProductsPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [csvFile, setCsvFile] = useState(null);
+  const [csvSubmitting, setCsvSubmitting] = useState(false);
+  const [csvResult, setCsvResult] = useState(null);
+  const [csvError, setCsvError] = useState('');
+  const [csvRowErrors, setCsvRowErrors] = useState([]);
+  const csvInputRef = useRef(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -110,6 +116,34 @@ export function MyProductsPage() {
     }
   };
 
+  const handleCsvImport = async (e) => {
+    e.preventDefault();
+    if (!csvFile) {
+      setCsvError('Please choose a CSV file first.');
+      setCsvResult(null);
+      setCsvRowErrors([]);
+      return;
+    }
+    setCsvSubmitting(true);
+    setCsvError('');
+    setCsvResult(null);
+    setCsvRowErrors([]);
+    try {
+      const res = await productApi.importCsv(token, csvFile);
+      setCsvResult(res);
+      setCsvFile(null);
+      if (csvInputRef.current) {
+        csvInputRef.current.value = '';
+      }
+      await loadAll();
+    } catch (err) {
+      setCsvError(err.message || 'CSV import failed.');
+      setCsvRowErrors(err.fieldErrors || []);
+    } finally {
+      setCsvSubmitting(false);
+    }
+  };
+
   return (
     <div>
       <h1 style={{ marginTop: 0 }}>My Agricultural Products</h1>
@@ -174,52 +208,122 @@ export function MyProductsPage() {
         </form>
       </div>
 
-      <DataStateWrapper loading={loading} empty={products.length === 0} emptyMessage="You have not registered any products yet.">
-        <div className="card">
-          <table>
+      <div className="card">
+        <div className="products-card-header">
+          <div className="products-card-title-group">
+            <h2 style={{ margin: 0 }}>Listed Products</h2>
+          </div>
+          <form onSubmit={handleCsvImport} className="products-csv-form" aria-label="Import products from CSV">
+            <input
+              id="csv-import-file"
+              ref={csvInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Choose Product CSV File"
+              className="products-csv-file-input"
+              onChange={(e) => {
+                setCsvFile(e.target.files?.[0] || null);
+                setCsvError('');
+                setCsvResult(null);
+                setCsvRowErrors([]);
+              }}
+            />
+            <label
+              htmlFor="csv-import-file"
+              className="btn btn-secondary products-csv-pick"
+              title="Select a CSV file containing your agricultural products to bulk import"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <path d="M8 13h8M8 17h5" />
+              </svg>
+              <span>{csvFile ? 'Change Product CSV File' : 'Choose Product CSV File'}</span>
+            </label>
+            {csvFile ? (
+              <span className="products-csv-selected" title={csvFile.name}>{csvFile.name}</span>
+            ) : null}
+            <AsyncButton
+              type="submit"
+              className="btn btn-primary products-csv-submit"
+              loading={csvSubmitting}
+              loadingText="Importing Products..."
+              title="Validate all CSV rows and import products into your catalogue"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>Upload & Validate Product CSV</span>
+            </AsyncButton>
+          </form>
+        </div>
+
+        {csvError ? <div className="alert alert-error" role="alert">{csvError}</div> : null}
+        {csvResult ? (
+          <div className="alert alert-success">Successfully imported {csvResult.importedCount} products.</div>
+        ) : null}
+        {csvRowErrors.length > 0 ? (
+          <table className="products-csv-errors">
             <thead>
-              <tr>
-                <th>Name</th>
-                <th>Category</th>
-                <th>Price</th>
-                <th>Stock</th>
-                <th>Status</th>
-                <th>Images</th>
-                <th>Actions</th>
-              </tr>
+              <tr><th>Line</th><th>Validation Error</th></tr>
             </thead>
             <tbody>
-              {products.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.name}</td>
-                  <td>{p.categoryName}</td>
-                  <td>{formatCurrencyEtb(p.price)} / {p.unit}</td>
-                  <td>{p.quantity} {p.unit}</td>
-                  <td><StatusBadge status={p.status} /></td>
-                  <td>
-                    {p.images?.length || 0}/5{' '}
-                    <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Upload image for ${p.name}`}
-                      onChange={(e) => handleImageUpload(p.id, e.target.files?.[0])} style={{ maxWidth: 170 }} />
-                  </td>
-                  <td style={{ display: 'flex', gap: 6 }}>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
-                      setEditingId(p.id);
-                      setForm({
-                        categoryId: p.categoryId, name: p.name, description: p.description || '',
-                        price: String(p.price), quantity: String(p.quantity), unit: p.unit,
-                        location: p.location, lowStockThreshold: String(p.lowStockThreshold),
-                      });
-                    }}>Edit</button>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleVisibility(p)}>
-                      {p.status === 'ACTIVE' ? 'Hide' : 'Restore'}
-                    </button>
-                  </td>
-                </tr>
+              {csvRowErrors.map((re, idx) => (
+                <tr key={idx}><td>{re.field}</td><td>{re.message}</td></tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </DataStateWrapper>
+        ) : null}
+
+        <DataStateWrapper loading={loading} empty={products.length === 0} emptyMessage="You have not registered any products yet.">
+          <div className="products-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Stock</th>
+                  <th>Status</th>
+                  <th>Images</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.name}</td>
+                    <td>{p.categoryName}</td>
+                    <td>{formatCurrencyEtb(p.price)} / {p.unit}</td>
+                    <td>{p.quantity} {p.unit}</td>
+                    <td><StatusBadge status={p.status} /></td>
+                    <td>
+                      {p.images?.length || 0}/5{' '}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Upload image for ${p.name}`}
+                        onChange={(e) => handleImageUpload(p.id, e.target.files?.[0])} style={{ maxWidth: 170 }} />
+                    </td>
+                    <td style={{ display: 'flex', gap: 6 }}>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
+                        setEditingId(p.id);
+                        setForm({
+                          categoryId: p.categoryId, name: p.name, description: p.description || '',
+                          price: String(p.price), quantity: String(p.quantity), unit: p.unit,
+                          location: p.location, lowStockThreshold: String(p.lowStockThreshold),
+                        });
+                      }}>Edit</button>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleVisibility(p)}>
+                        {p.status === 'ACTIVE' ? 'Hide' : 'Restore'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </DataStateWrapper>
+      </div>
     </div>
   );
 }

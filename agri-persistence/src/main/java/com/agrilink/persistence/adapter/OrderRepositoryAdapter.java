@@ -98,6 +98,15 @@ public class OrderRepositoryAdapter implements OrderRepositoryPort {
     }
 
     @Override
+    public void deleteById(UUID orderId) {
+        historyJpa.deleteByOrderId(orderId);
+        orderJpa.findById(orderId).ifPresent(entity -> {
+            orderJpa.delete(entity);
+            orderJpa.flush();
+        });
+    }
+
+    @Override
     public List<Order> findByBuyerId(UUID buyerId, OrderStatus status) {
         List<OrderEntity> list = status == null
                 ? orderJpa.findByBuyerIdOrderByCreatedAtDesc(buyerId)
@@ -119,6 +128,16 @@ public class OrderRepositoryAdapter implements OrderRepositoryPort {
                 ? orderJpa.findAllByOrderByCreatedAtDesc()
                 : orderJpa.findByStatusOrderByCreatedAtDesc(status);
         return list.stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public List<UUID> findActiveOrderIdsBySellerId(UUID sellerId) {
+        return orderJpa.findActiveOrderIdsBySellerId(sellerId);
+    }
+
+    @Override
+    public List<UUID> findActiveOrderIdsByBuyerId(UUID buyerId) {
+        return orderJpa.findActiveOrderIdsByBuyerId(buyerId);
     }
 
     @Override

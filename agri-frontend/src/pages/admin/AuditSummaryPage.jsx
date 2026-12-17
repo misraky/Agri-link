@@ -27,10 +27,10 @@ export function AuditSummaryPage() {
       <DataStateWrapper loading={loading} error={error}>
         {summary ? (
           <div className="grid-cards">
-            <div className="card"><strong>Total Users</strong><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{summary.totalUsers}</div></div>
-            <div className="card"><strong>Active Sellers</strong><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{summary.activeSellers}</div></div>
-            <div className="card"><strong>Active Products</strong><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{summary.activeProducts}</div></div>
-            <div className="card"><strong>Total / Pending Orders</strong><div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{summary.totalOrders} / {summary.pendingOrders}</div></div>
+            <div className="card stat-card"><strong>Total Users</strong><div className="stat-value">{summary.totalUsers}</div></div>
+            <div className="card stat-card"><strong>Active Sellers</strong><div className="stat-value">{summary.activeSellers}</div></div>
+            <div className="card stat-card"><strong>Active Products</strong><div className="stat-value">{summary.activeProducts}</div></div>
+            <div className="card stat-card"><strong>Total / Pending Orders</strong><div className="stat-value">{summary.totalOrders} / {summary.pendingOrders}</div></div>
           </div>
         ) : null}
         <div className="card">

@@ -19,6 +19,16 @@ public interface OrderJpaRepository extends JpaRepository<OrderEntity, UUID> {
     List<OrderEntity> findAllByOrderByCreatedAtDesc();
     long countByStatus(OrderStatus status);
 
+    @Query("SELECT o.id FROM OrderEntity o WHERE o.seller.id = :sellerId " +
+           "AND o.status NOT IN (com.agrilink.common.enums.OrderStatus.CANCELLED, com.agrilink.common.enums.OrderStatus.REJECTED) " +
+           "ORDER BY o.createdAt ASC")
+    List<UUID> findActiveOrderIdsBySellerId(@Param("sellerId") UUID sellerId);
+
+    @Query("SELECT o.id FROM OrderEntity o WHERE o.buyer.id = :buyerId " +
+           "AND o.status NOT IN (com.agrilink.common.enums.OrderStatus.CANCELLED, com.agrilink.common.enums.OrderStatus.REJECTED) " +
+           "ORDER BY o.createdAt ASC")
+    List<UUID> findActiveOrderIdsByBuyerId(@Param("buyerId") UUID buyerId);
+
     @Query("SELECT o FROM OrderEntity o WHERE (:sellerId IS NULL OR o.seller.id = :sellerId) " +
            "AND o.createdAt >= :from AND o.createdAt <= :to")
     List<OrderEntity> findForReporting(@Param("sellerId") UUID sellerId, @Param("from") Instant from, @Param("to") Instant to);
