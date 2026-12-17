@@ -156,6 +156,20 @@ class AgriLinkApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         UUID productId = UUID.fromString(mapper.readTree(prodJson).get("id").asText());
 
+        // Seller updates product details via PUT /api/products/{id}
+        mvc.perform(put("/api/products/" + productId)
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new ProductRequest(
+                                categoryId, "White Teff Updated " + suffix, "Cleaned highland grain",
+                                new BigDecimal("120.00"), new BigDecimal("25"),
+                                Unit.KG, "Injibara", 4
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("White Teff Updated " + suffix))
+                .andExpect(jsonPath("$.description").value("Cleaned highland grain"))
+                .andExpect(jsonPath("$.lowStockThreshold").value(4));
+
         // Category in use cannot be deleted -> 409
         mvc.perform(delete("/api/admin/categories/" + categoryId)
                         .header("Authorization", "Bearer " + adminToken))
@@ -318,10 +332,57 @@ class AgriLinkApiIntegrationTest {
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
+        JsonNode sellerNotifsAfterCancel = mapper.readTree(afterCancelNotifs);
         List<String> notifMessages = new ArrayList<>();
-        mapper.readTree(afterCancelNotifs).forEach(n -> notifMessages.add(n.get("message").asText()));
+        sellerNotifsAfterCancel.forEach(n -> notifMessages.add(n.get("message").asText()));
         assertTrue(notifMessages.contains("Order cancelled by buyer. Active orders: 1."));
         assertTrue(notifMessages.stream().noneMatch(m -> m.contains(cancelOrderId.toString().substring(0, 8))));
+
+        // Buyer recovers the cancelled order -> back to PENDING, stock re-decremented, seller notified cleanly
+        long beforeRecoverNotifs = notifRepo.countUnread(sellerId);
+        mvc.perform(patch("/api/orders/" + cancelOrderId + "/status")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new TransitionOrderRequest(OrderStatus.PENDING, "Recovered accidentally cancelled order"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        long recoverDeadline = System.currentTimeMillis() + 3000;
+        while (notifRepo.countUnread(sellerId) <= beforeRecoverNotifs && System.currentTimeMillis() < recoverDeadline) {
+            Thread.sleep(50);
+        }
+        String afterRecoverNotifs = mvc.perform(get("/api/notifications")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode recoverNotifNodes = mapper.readTree(afterRecoverNotifs);
+        List<String> recoverMessages = new ArrayList<>();
+        recoverNotifNodes.forEach(n -> recoverMessages.add(n.get("message").asText()));
+        assertTrue(recoverMessages.contains("Order #2 was recovered by the buyer and awaits your review."));
+
+        // Seller cannot delete an unread notification, must mark it read first, then remove succeeds (buyer gets 403)
+        UUID targetNotifId = UUID.fromString(recoverNotifNodes.get(0).get("id").asText());
+        mvc.perform(delete("/api/notifications/" + targetNotifId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/notifications/" + targetNotifId).header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("NOTIFICATION_UNREAD"));
+        mvc.perform(patch("/api/notifications/" + targetNotifId + "/read").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.read").value(true));
+        mvc.perform(delete("/api/notifications/" + targetNotifId).header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isNoContent());
+
+        // Pending recovered order cannot be deleted directly until cancelled again
+        mvc.perform(delete("/api/orders/" + cancelOrderId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ORDER_NOT_REMOVABLE"));
+        mvc.perform(patch("/api/orders/" + cancelOrderId + "/status")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new TransitionOrderRequest(OrderStatus.CANCELLED, "Final cancel"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
 
         mvc.perform(delete("/api/orders/" + cancelOrderId).header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isNoContent());

@@ -60,6 +60,11 @@ public class NotificationRepositoryAdapter implements NotificationRepositoryPort
         notifJpa.markAllReadByRecipientId(recipientId);
     }
 
+    @Override
+    public void deleteById(UUID id) {
+        notifJpa.deleteById(id);
+    }
+
     private Notification toDomain(NotificationEntity e) {
         return new Notification(
                 e.getId(), e.getRecipient().getId(), e.getType(), e.getTitle(),

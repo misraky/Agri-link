@@ -40,4 +40,10 @@ public class NotificationController {
     public void markAllRead(@AuthenticationPrincipal UserPrincipal principal) {
         notificationService.markAllRead(principal.id());
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
+        notificationService.deleteNotification(principal.id(), id);
+    }
 }

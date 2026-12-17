@@ -106,6 +106,19 @@ public class NotificationListener {
                 return;
             }
 
+            if (event.newStatus() == OrderStatus.PENDING) {
+                int orderNum = resolveOrderNumber(activeSellerIds, event.orderId());
+                notificationService.create(
+                        event.sellerId(),
+                        NotificationType.ORDER_STATUS_CHANGED,
+                        "Order recovered by buyer",
+                        "Order #" + orderNum + " was recovered by the buyer and awaits your review.",
+                        "ORDER",
+                        event.orderId()
+                );
+                return;
+            }
+
             List<UUID> recipientActiveIds = recipient.equals(event.sellerId())
                     ? activeSellerIds
                     : orderRepo.findActiveOrderIdsByBuyerId(event.buyerId());

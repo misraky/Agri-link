@@ -17,12 +17,13 @@ public final class OrderStateMachine {
         if (current == null || target == null || actorRole == null) {
             throw new ValidationException("Order transition parameters must not be null.");
         }
-        if (current == OrderStatus.REJECTED || current == OrderStatus.COMPLETED || current == OrderStatus.CANCELLED) {
+        if (current == OrderStatus.REJECTED || current == OrderStatus.COMPLETED) {
             throw new InvalidTransitionException("Order is already in terminal state " + current + ".");
         }
         switch (current) {
             case PENDING -> validateFromPending(target, actorRole, reason);
             case ACCEPTED -> validateFromAccepted(target, actorRole, reason);
+            case CANCELLED -> validateFromCancelled(target, actorRole);
             default -> throw new InvalidTransitionException("Unsupported state transition from " + current + " to " + target);
         }
     }
@@ -70,7 +71,20 @@ public final class OrderStateMachine {
         }
     }
 
+    private static void validateFromCancelled(OrderStatus target, Role actorRole) {
+        if (target != OrderStatus.PENDING) {
+            throw new InvalidTransitionException("Cancelled orders can only be recovered to PENDING.");
+        }
+        if (actorRole != Role.BUYER) {
+            throw new ForbiddenException("Only the buyer may recover a cancelled order.");
+        }
+    }
+
     public static boolean restoresStock(OrderStatus target) {
         return target == OrderStatus.REJECTED || target == OrderStatus.CANCELLED;
+    }
+
+    public static boolean reservesStockOnRecovery(OrderStatus current, OrderStatus target) {
+        return current == OrderStatus.CANCELLED && target == OrderStatus.PENDING;
     }
 }

@@ -22,12 +22,15 @@ export function MyProductsPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingImageForId, setUploadingImageForId] = useState(null);
   const [csvFile, setCsvFile] = useState(null);
   const [csvSubmitting, setCsvSubmitting] = useState(false);
   const [csvResult, setCsvResult] = useState(null);
   const [csvError, setCsvError] = useState('');
   const [csvRowErrors, setCsvRowErrors] = useState([]);
   const csvInputRef = useRef(null);
+  const topAnchorRef = useRef(null);
+  const nameInputRef = useRef(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -53,12 +56,16 @@ export function MyProductsPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const threshold = form.lowStockThreshold === '' ? 5 : Number(form.lowStockThreshold);
     const errs = {};
     if (!form.categoryId) errs.categoryId = 'Select a category.';
     if (form.name.trim().length < 2) errs.name = 'Name must be at least 2 characters.';
-    if (Number(form.price) <= 0) errs.price = 'Price must be greater than zero.';
-    if (Number(form.quantity) < 0 || form.quantity === '') errs.quantity = 'Quantity cannot be negative.';
+    if (!Number.isFinite(Number(form.price)) || Number(form.price) <= 0) errs.price = 'Price must be greater than zero.';
+    if (!Number.isFinite(Number(form.quantity)) || Number(form.quantity) < 0 || form.quantity === '') {
+      errs.quantity = 'Quantity cannot be negative.';
+    }
     if (form.location.trim().length < 2) errs.location = 'Location is required.';
+    if (!Number.isFinite(threshold) || threshold < 0) errs.lowStockThreshold = 'Low-stock alert cannot be negative.';
     setErrors(errs);
     setError('');
     setMessage('');
@@ -68,9 +75,12 @@ export function MyProductsPage() {
     try {
       const payload = {
         ...form,
+        name: form.name.trim(),
+        description: form.description.trim(),
+        location: form.location.trim(),
         price: Number(form.price),
         quantity: Number(form.quantity),
-        lowStockThreshold: Number(form.lowStockThreshold || 5),
+        lowStockThreshold: threshold,
       };
       if (editingId) {
         await productApi.update(token, editingId, payload);
@@ -92,16 +102,43 @@ export function MyProductsPage() {
     }
   };
 
-  const handleImageUpload = async (productId, file) => {
-    if (!file) return;
+  const handleImageUpload = async (productId, fileList, currentCount = 0) => {
+    const files = Array.isArray(fileList) ? fileList : fileList ? [fileList] : [];
+    if (files.length === 0) return;
+
+    const remaining = Math.max(0, 5 - currentCount);
+    if (remaining === 0) {
+      setError('A maximum of 5 images is allowed per product.');
+      return;
+    }
+
+    const batch = files.slice(0, remaining);
+    const trimmed = files.length > remaining;
     setError('');
     setMessage('');
+    setUploadingImageForId(productId);
+    let uploadedCount = 0;
+
     try {
-      await productApi.uploadImage(token, productId, file);
-      setMessage('Image uploaded.');
+      for (const file of batch) {
+        await productApi.uploadImage(token, productId, file);
+        uploadedCount += 1;
+      }
       await loadAll();
+      const total = Math.min(5, currentCount + uploadedCount);
+      const countText = total === 1 ? '1 image' : `${total} images`;
+      setMessage(
+        trimmed
+          ? `Uploaded ${uploadedCount} image${uploadedCount === 1 ? '' : 's'} (max 5 per product). You chose ${countText}.`
+          : `You chose ${countText}.`
+      );
     } catch (err) {
+      if (uploadedCount > 0) {
+        await loadAll();
+      }
       setError(err.message || 'Image upload failed.');
+    } finally {
+      setUploadingImageForId(null);
     }
   };
 
@@ -144,24 +181,63 @@ export function MyProductsPage() {
     }
   };
 
+  const editingProduct = editingId ? products.find((item) => item.id === editingId) : null;
+  const hasSelectedCategoryOption = !form.categoryId || categories.some((c) => c.id === form.categoryId);
+
+  const handleStartEdit = (p) => {
+    setErrors({});
+    setError('');
+    setMessage('');
+    setEditingId(p.id);
+    setForm({
+      categoryId: p.categoryId || categories[0]?.id || '',
+      name: p.name || '',
+      description: p.description || '',
+      price: p.price !== undefined && p.price !== null ? String(p.price) : '',
+      quantity: p.quantity !== undefined && p.quantity !== null ? String(p.quantity) : '',
+      unit: p.unit || 'KG',
+      location: p.location || '',
+      lowStockThreshold: p.lowStockThreshold !== undefined && p.lowStockThreshold !== null ? String(p.lowStockThreshold) : '5',
+    });
+    topAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    nameInputRef.current?.focus?.({ preventScroll: true });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setErrors({});
+    setError('');
+    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id || '' });
+  };
+
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>My Agricultural Products</h1>
-      {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
-      {message ? <div className="alert alert-success">{message}</div> : null}
+      <div ref={topAnchorRef} className="products-top-anchor">
+        <h1 style={{ marginTop: 0 }}>My Agricultural Products</h1>
+        {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
+        {message ? <div className="alert alert-success">{message}</div> : null}
+      </div>
 
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>{editingId ? 'Edit Product' : 'Register New Product'}</h2>
+      <div className={`card${editingId ? ' products-form-card is-editing' : ' products-form-card'}`}>
+        <div className="products-form-header">
+          <h2 style={{ margin: 0 }}>{editingId ? 'Edit Product' : 'Register New Product'}</h2>
+          {editingId && editingProduct ? (
+            <span className="products-editing-pill">Editing: {editingProduct.name}</span>
+          ) : null}
+        </div>
         <form onSubmit={handleSave} noValidate>
           <div className="row-flex">
             <div style={{ flex: '1 1 200px' }}>
               <FormField id="p-name" label="Product Name" error={errors.name}>
-                <input id="p-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <input ref={nameInputRef} id="p-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </FormField>
             </div>
             <div style={{ flex: '1 1 180px' }}>
               <FormField id="p-cat" label="Category" error={errors.categoryId}>
                 <select id="p-cat" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
+                  {!hasSelectedCategoryOption ? (
+                    <option value={form.categoryId}>{editingProduct?.categoryName || 'Current Category'}</option>
+                  ) : null}
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </FormField>
@@ -189,7 +265,7 @@ export function MyProductsPage() {
               </FormField>
             </div>
             <div style={{ width: 120 }}>
-              <FormField id="p-thresh" label="Low-Stock Alert">
+              <FormField id="p-thresh" label="Low-Stock Alert" error={errors.lowStockThreshold}>
                 <input id="p-thresh" type="number" min="0" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} />
               </FormField>
             </div>
@@ -200,7 +276,7 @@ export function MyProductsPage() {
           <div style={{ display: 'flex', gap: 8 }}>
             <AsyncButton type="submit" loading={saving}>{editingId ? 'Save Changes' : 'Add Product'}</AsyncButton>
             {editingId ? (
-              <button type="button" className="btn btn-secondary" onClick={() => { setEditingId(null); setForm(EMPTY_FORM); }}>
+              <button type="button" className="btn btn-secondary" onClick={handleCancelEdit}>
                 Cancel Edit
               </button>
             ) : null}
@@ -292,33 +368,68 @@ export function MyProductsPage() {
                 </tr>
               </thead>
               <tbody>
-                {products.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.name}</td>
-                    <td>{p.categoryName}</td>
-                    <td>{formatCurrencyEtb(p.price)} / {p.unit}</td>
-                    <td>{p.quantity} {p.unit}</td>
-                    <td><StatusBadge status={p.status} /></td>
-                    <td>
-                      {p.images?.length || 0}/5{' '}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Upload image for ${p.name}`}
-                        onChange={(e) => handleImageUpload(p.id, e.target.files?.[0])} style={{ maxWidth: 170 }} />
-                    </td>
-                    <td style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
-                        setEditingId(p.id);
-                        setForm({
-                          categoryId: p.categoryId, name: p.name, description: p.description || '',
-                          price: String(p.price), quantity: String(p.quantity), unit: p.unit,
-                          location: p.location, lowStockThreshold: String(p.lowStockThreshold),
-                        });
-                      }}>Edit</button>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleVisibility(p)}>
-                        {p.status === 'ACTIVE' ? 'Hide' : 'Restore'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {products.map((p) => {
+                  const imageCount = p.images?.length || 0;
+                  const isMaxImages = imageCount >= 5;
+                  const isUploadingThis = uploadingImageForId === p.id;
+                  const imageInputId = `product-image-${p.id}`;
+                  const chosenText = imageCount === 1 ? 'You chose 1 image' : `You chose ${imageCount} images`;
+
+                  const isEditingThis = editingId === p.id;
+
+                  return (
+                    <tr key={p.id} className={isEditingThis ? 'products-row-editing' : undefined}>
+                      <td>{p.name}</td>
+                      <td>{p.categoryName}</td>
+                      <td>{formatCurrencyEtb(p.price)} / {p.unit}</td>
+                      <td>{p.quantity} {p.unit}</td>
+                      <td><StatusBadge status={p.status} /></td>
+                      <td>
+                        <div className="products-img-cell">
+                          <span className={`products-img-count${isMaxImages ? ' is-full' : ''}`}>{imageCount}/5</span>
+                          <input
+                            id={imageInputId}
+                            type="file"
+                            multiple
+                            accept="image/png,image/jpeg,image/webp"
+                            aria-label={`Upload image for ${p.name}`}
+                            className="products-img-file-input"
+                            disabled={isMaxImages || isUploadingThis}
+                            onChange={(e) => {
+                              const picked = Array.from(e.target.files || []);
+                              e.target.value = '';
+                              handleImageUpload(p.id, picked, imageCount);
+                            }}
+                          />
+                          {!isMaxImages ? (
+                            <label
+                              htmlFor={imageInputId}
+                              className={`btn btn-secondary btn-sm products-img-btn${isUploadingThis ? ' is-disabled' : ''}`}
+                              title="Upload up to 5 PNG, JPEG, or WebP images"
+                            >
+                              {isUploadingThis ? 'Uploading...' : imageCount === 0 ? 'Choose Image' : 'Add Image'}
+                            </label>
+                          ) : null}
+                          {imageCount > 0 ? (
+                            <span className="products-img-chosen">{chosenText}</span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${isEditingThis ? 'btn-primary' : 'btn-secondary'}`}
+                          onClick={() => handleStartEdit(p)}
+                        >
+                          {isEditingThis ? 'Editing' : 'Edit'}
+                        </button>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleVisibility(p)}>
+                          {p.status === 'ACTIVE' ? 'Hide' : 'Restore'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/landing.css';
 import heroFarmerImg from '../../assets/hero-farmer.jpg';
@@ -9,10 +9,8 @@ import catFruitsImg from '../../assets/cat-fruits.jpg';
 import catPulsesImg from '../../assets/cat-pulses.jpg';
 import catOilseedsImg from '../../assets/cat-oilseeds.jpg';
 import catOtherImg from '../../assets/cat-other.jpg';
-import { productApi } from '../../api/productApi';
 import { BrandMark as BrandLeafIcon } from '../../components/BrandMark';
 import { FormField } from '../../components/FormField';
-import { ProductCard } from '../../components/ProductCard';
 import { useAuth } from '../../context/AuthContext';
 import { homeRouteForRole } from '../../routes/ProtectedRoute';
 import { validateEmail } from '../../utils/formatters';
@@ -212,35 +210,78 @@ const CONTACT_TOPICS = [
   'Platform Feedback',
 ];
 
+const LANDING_NAV_ITEMS = [
+  { id: 'home', label: 'Home' },
+  { id: 'products', label: 'Products' },
+  { id: 'how-it-works', label: 'How It Works' },
+  { id: 'about', label: 'About Us' },
+  { id: 'contact', label: 'Contact Us' },
+];
+
 export function LandingPage() {
-  const { isAuthenticated, token, role } = useAuth();
+  const { isAuthenticated, role } = useAuth();
   const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState(() => {
+    const hashId = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : '';
+    return LANDING_NAV_ITEMS.some((item) => item.id === hashId) ? hashId : 'home';
+  });
+  const clickScrollLockRef = useRef(0);
   const [authPromptOpen, setAuthPromptOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].name);
   const [activeStep, setActiveStep] = useState(WORKFLOW_STEPS[0].num);
-  const [liveProducts, setLiveProducts] = useState([]);
-  const [productsLoading, setProductsLoading] = useState(false);
 
   const [contact, setContact] = useState({ name: '', email: '', subject: '', message: '' });
   const [contactErrors, setContactErrors] = useState({});
   const [contactSent, setContactSent] = useState('');
 
+  const handleNavSelect = (sectionId) => {
+    clickScrollLockRef.current = Date.now() + 950;
+    setActiveSection(sectionId);
+    setMobileMenuOpen(false);
+  };
+
   useEffect(() => {
-    if (!isAuthenticated || !token) {
-      setLiveProducts([]);
-      return;
-    }
-    const controller = new AbortController();
-    setProductsLoading(true);
-    productApi
-      .search(token, { size: 6, sortBy: 'createdAt', sortDir: 'desc' }, controller.signal)
-      .then((res) => setLiveProducts(res?.items || []))
-      .catch(() => setLiveProducts([]))
-      .finally(() => setProductsLoading(false));
-    return () => controller.abort();
-  }, [isAuthenticated, token]);
+    if (typeof window === 'undefined') return undefined;
+
+    const detectVisibleSection = () => {
+      if (Date.now() < clickScrollLockRef.current) return;
+      if (window.scrollY <= 80) {
+        setActiveSection('home');
+        return;
+      }
+      const docEl = document.documentElement;
+      if (docEl && docEl.scrollHeight > window.innerHeight && window.innerHeight + window.scrollY >= docEl.scrollHeight - 40) {
+        setActiveSection('contact');
+        return;
+      }
+      let current = LANDING_NAV_ITEMS[0].id;
+      for (const item of LANDING_NAV_ITEMS) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= 160) {
+          current = item.id;
+        }
+      }
+      setActiveSection(current);
+    };
+
+    const onHashChange = () => {
+      const hashId = window.location.hash.replace('#', '');
+      if (LANDING_NAV_ITEMS.some((item) => item.id === hashId)) {
+        clickScrollLockRef.current = Date.now() + 950;
+        setActiveSection(hashId);
+      }
+    };
+
+    window.addEventListener('scroll', detectVisibleSection, { passive: true });
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('scroll', detectVisibleSection);
+      window.removeEventListener('hashchange', onHashChange);
+    };
+  }, []);
 
   const handleExploreProducts = () => {
     if (isAuthenticated) {
@@ -275,7 +316,7 @@ export function LandingPage() {
       {/* Header Navigation */}
       <header className="landing-nav-wrap">
         <div className="landing-container landing-nav">
-          <a href="#home" className="landing-logo" aria-label="AgriLink Home">
+          <a href="#home" className="landing-logo" aria-label="AgriLink Home" onClick={() => handleNavSelect('home')}>
             <BrandLeafIcon />
             <span className="landing-logo-text">
               AgriLink
@@ -301,16 +342,20 @@ export function LandingPage() {
 
           <nav className={`landing-nav-links${mobileMenuOpen ? ' is-open' : ''}`} aria-label="Public Navigation">
             <div className="landing-nav-center">
-              <a href="#home" className="is-home-pill" onClick={() => setMobileMenuOpen(false)}>Home</a>
-              <a href="#products" className="landing-nav-dropdown" onClick={() => setMobileMenuOpen(false)}>
-                Products
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </a>
-              <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How It Works</a>
-              <a href="#about" onClick={() => setMobileMenuOpen(false)}>About Us</a>
-              <a href="#contact" onClick={() => setMobileMenuOpen(false)}>Contact Us</a>
+              {LANDING_NAV_ITEMS.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className={isActive ? 'is-active' : undefined}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => handleNavSelect(item.id)}
+                  >
+                    <span>{item.label}</span>
+                  </a>
+                );
+              })}
             </div>
 
             <span className="landing-nav-divider" aria-hidden="true" />
@@ -369,7 +414,7 @@ export function LandingPage() {
                   <path d="M12 22c0-6-4-10.5-9-12 1 6 4.5 10 9 11zm0 0c0-7.5 4.5-13 10-15-1 7-4.5 12-10 13.5z" />
                 </svg>
               </span>
-              <span>Direct Agricultural Information &amp; Ordering</span>
+              <span>Welcome to AgriLink &mdash; Direct Farm Marketplace</span>
             </div>
 
             <h1>
@@ -394,7 +439,7 @@ export function LandingPage() {
               <button type="button" className="btn landing-btn-green landing-cta-lg" onClick={handleExploreProducts}>
                 Explore Products →
               </button>
-              <a href="#how-it-works" className="btn landing-cta-lg landing-btn-play">
+              <a href="#how-it-works" className="btn landing-cta-lg landing-btn-play" onClick={() => handleNavSelect('how-it-works')}>
                 <span className="landing-play-badge" aria-hidden="true">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
                     <polygon points="6 4 20 12 6 20 6 4" />
@@ -489,26 +534,6 @@ export function LandingPage() {
               )}
             </div>
           </aside>
-
-          {isAuthenticated ? (
-            <div className="landing-live-products">
-              <div className="landing-live-head">
-                <h3>Available Listings from the Database</h3>
-                <Link to="/products" className="btn landing-btn-green btn-sm">View Full Catalogue</Link>
-              </div>
-              {productsLoading ? (
-                <p style={{ color: 'var(--muted)' }}>Loading live agricultural products...</p>
-              ) : liveProducts.length > 0 ? (
-                <div className="grid-cards">
-                  {liveProducts.map((p) => (
-                    <ProductCard key={p.id} product={p} />
-                  ))}
-                </div>
-              ) : (
-                <p style={{ color: 'var(--muted)' }}>No active products are currently listed in the database.</p>
-              )}
-            </div>
-          ) : null}
         </div>
       </section>
 
@@ -822,11 +847,11 @@ export function LandingPage() {
           <div>
             <h4>Quick Links</h4>
             <ul className="landing-footer-links">
-              <li><a href="#home">Home</a></li>
-              <li><a href="#about">About Us</a></li>
-              <li><a href="#products">Products</a></li>
-              <li><a href="#how-it-works">How It Works</a></li>
-              <li><a href="#contact">Contact Us</a></li>
+              <li><a href="#home" onClick={() => handleNavSelect('home')}>Home</a></li>
+              <li><a href="#about" onClick={() => handleNavSelect('about')}>About Us</a></li>
+              <li><a href="#products" onClick={() => handleNavSelect('products')}>Products</a></li>
+              <li><a href="#how-it-works" onClick={() => handleNavSelect('how-it-works')}>How It Works</a></li>
+              <li><a href="#contact" onClick={() => handleNavSelect('contact')}>Contact Us</a></li>
               <li><Link to="/login">Sign In</Link></li>
               <li><Link to="/register">Register</Link></li>
             </ul>
@@ -835,7 +860,7 @@ export function LandingPage() {
             <h4>Product Categories</h4>
             <ul className="landing-footer-links">
               {CATEGORIES.map((c) => (
-                <li key={c.name}><a href="#products">{c.name}</a></li>
+                <li key={c.name}><a href="#products" onClick={() => handleNavSelect('products')}>{c.name}</a></li>
               ))}
             </ul>
           </div>

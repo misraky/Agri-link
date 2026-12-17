@@ -52,9 +52,21 @@ class OrderStateMachineTest {
 
     @Test
     void terminalStatesRejectAllTransitions() {
-        for (OrderStatus terminal : new OrderStatus[]{OrderStatus.REJECTED, OrderStatus.COMPLETED, OrderStatus.CANCELLED}) {
+        for (OrderStatus terminal : new OrderStatus[]{OrderStatus.REJECTED, OrderStatus.COMPLETED}) {
             assertThrows(InvalidTransitionException.class, () ->
                     OrderStateMachine.validateTransition(terminal, OrderStatus.ACCEPTED, Role.SELLER, "x"));
         }
+        assertThrows(InvalidTransitionException.class, () ->
+                OrderStateMachine.validateTransition(OrderStatus.CANCELLED, OrderStatus.ACCEPTED, Role.SELLER, "x"));
+    }
+
+    @Test
+    void onlyBuyerCanRecoverCancelledOrderToPending() {
+        assertDoesNotThrow(() ->
+                OrderStateMachine.validateTransition(OrderStatus.CANCELLED, OrderStatus.PENDING, Role.BUYER, "Accidentally cancelled"));
+        assertThrows(ForbiddenException.class, () ->
+                OrderStateMachine.validateTransition(OrderStatus.CANCELLED, OrderStatus.PENDING, Role.SELLER, null));
+        assertThrows(ForbiddenException.class, () ->
+                OrderStateMachine.validateTransition(OrderStatus.CANCELLED, OrderStatus.PENDING, Role.ADMIN, null));
     }
 }

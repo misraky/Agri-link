@@ -57,20 +57,15 @@ public class OrderService {
                 throw new ValidationException("All items in a purchase request must belong to the selected seller.");
             }
 
-            boolean decremented = productRepo.decrementStockIfAvailable(product.id(), itemReq.quantity());
-            if (!decremented) {
-                throw new InsufficientStockException(
-                        "Requested " + itemReq.quantity() + " " + product.unit() + " of '" + product.name()
-                                + "' exceeds available stock (" + product.quantity() + ")."
-                );
-            }
-
+            Product updatedProduct = reserveProductStock(product, itemReq.quantity(), false);
             builtItems.add(OrderItem.create(
                     product.id(), product.name(), product.unit(), product.sellerId(),
                     itemReq.quantity(), product.price()
             ));
 
-            productRepo.findById(product.id()).ifPresent(postDecrementProducts::add);
+            if (updatedProduct != null) {
+                postDecrementProducts.add(updatedProduct);
+            }
         }
 
         Order order = Order.builder(buyerId, req.sellerId())
@@ -87,14 +82,7 @@ public class OrderService {
         ));
 
         eventPublisher.publishEvent(new OrderPlacedEvent(saved.id(), saved.buyerId(), saved.sellerId(), saved.totalAmount()));
-        for (Product updatedProduct : postDecrementProducts) {
-            if (updatedProduct.isLowStock()) {
-                eventPublisher.publishEvent(new LowStockEvent(
-                        updatedProduct.id(), updatedProduct.sellerId(),
-                        updatedProduct.name(), updatedProduct.quantity()
-                ));
-            }
-        }
+        publishLowStockEvents(postDecrementProducts);
         return DtoMapper.toOrderResponse(saved);
     }
 
@@ -128,11 +116,27 @@ public class OrderService {
         OrderStatus previous = existing.status();
         Order updated = existing.transitionTo(req.targetStatus(), actorRole, req.reason());
 
-        if (OrderStateMachine.restoresStock(req.targetStatus())) {
+        List<Product> postDecrementProducts = new ArrayList<>();
+        if (OrderStateMachine.reservesStockOnRecovery(previous, req.targetStatus())) {
+            validateBuyerCancelledOrder(existing);
+            for (OrderItem item : existing.items()) {
+                Product product = productRepo.findById(item.productId())
+                        .orElseThrow(() -> new NotFoundException("Product not found: " + item.productId()));
+                Product postProduct = reserveProductStock(product, item.quantity(), true);
+                if (postProduct != null) {
+                    postDecrementProducts.add(postProduct);
+                }
+            }
+        } else if (OrderStateMachine.restoresStock(req.targetStatus())) {
             for (OrderItem item : existing.items()) {
                 productRepo.restoreStock(item.productId(), item.quantity());
             }
         }
+
+        String historyReason = req.reason() != null && !req.reason().isBlank()
+                ? req.reason().trim()
+                : (OrderStateMachine.reservesStockOnRecovery(previous, req.targetStatus())
+                        ? "Recovered by buyer" : null);
 
         Order saved = orderRepo.save(updated);
         orderRepo.saveHistory(new OrderStatusHistory(
@@ -142,13 +146,14 @@ public class OrderService {
                 req.targetStatus(),
                 actorId,
                 null,
-                req.reason() != null ? req.reason().trim() : null,
+                historyReason,
                 Instant.now()
         ));
 
         eventPublisher.publishEvent(new OrderStatusChangedEvent(
                 saved.id(), saved.buyerId(), saved.sellerId(), saved.status(), actorId
         ));
+        publishLowStockEvents(postDecrementProducts);
         return DtoMapper.toOrderResponse(saved);
     }
 
@@ -159,6 +164,44 @@ public class OrderService {
             throw new ConflictException("ORDER_NOT_REMOVABLE", "Only cancelled or rejected orders can be removed.");
         }
         orderRepo.deleteById(orderId);
+    }
+
+    private void validateBuyerCancelledOrder(Order existing) {
+        boolean overriddenByAdmin = orderRepo.findHistoryByOrderId(existing.id()).stream()
+                .filter(h -> h.toStatus() == OrderStatus.CANCELLED)
+                .reduce((first, second) -> second)
+                .map(lastCancel -> !lastCancel.changedBy().equals(existing.buyerId()))
+                .orElse(false);
+        if (overriddenByAdmin) {
+            throw new ForbiddenException("Only orders cancelled by the buyer can be recovered.");
+        }
+    }
+
+    private Product reserveProductStock(Product product, java.math.BigDecimal requestedQty, boolean recovering) {
+        if (product.status() != ProductStatus.ACTIVE) {
+            String prefix = recovering ? "Cannot recover order: product '" : "Product '";
+            throw new ValidationException(prefix + product.name() + "' is not currently available.");
+        }
+        boolean decremented = productRepo.decrementStockIfAvailable(product.id(), requestedQty);
+        if (!decremented) {
+            String prefix = recovering ? "Cannot recover order: requested " : "Requested ";
+            throw new InsufficientStockException(
+                    prefix + requestedQty + " " + product.unit() + " of '" + product.name()
+                            + "' exceeds available stock (" + product.quantity() + ")."
+            );
+        }
+        return productRepo.findById(product.id()).orElse(null);
+    }
+
+    private void publishLowStockEvents(List<Product> updatedProducts) {
+        for (Product updatedProduct : updatedProducts) {
+            if (updatedProduct.isLowStock()) {
+                eventPublisher.publishEvent(new LowStockEvent(
+                        updatedProduct.id(), updatedProduct.sellerId(),
+                        updatedProduct.name(), updatedProduct.quantity()
+                ));
+            }
+        }
     }
 
     private Order loadAuthorizedOrder(UUID userId, Role role, UUID orderId) {

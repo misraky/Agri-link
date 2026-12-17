@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AsyncButton } from '../components/AsyncButton';
 import { DataStateWrapper } from '../components/DataStateWrapper';
@@ -266,6 +266,7 @@ describe('AgriLink React UI Components', () => {
       </MemoryRouter>
     );
 
+    expect(screen.getByText('Welcome to AgriLink — Direct Farm Marketplace')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Connecting Farmers and Buyers, One Order at a Time\./i })).toBeInTheDocument();
     expect(screen.getByText('Fresh & Quality Products')).toBeInTheDocument();
     expect(screen.queryByText('Secure Transactions')).not.toBeInTheDocument();
@@ -273,6 +274,35 @@ describe('AgriLink React UI Components', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Our Categories' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Role Navigation' })).not.toBeInTheDocument();
     expect(screen.queryByText('Sign Out')).not.toBeInTheDocument();
+
+    // Navbar tracks active section underline and removes static Home pill
+    const publicNav = screen.getByRole('navigation', { name: 'Public Navigation' });
+    const homeNav = within(publicNav).getByRole('link', { name: 'Home' });
+    const productsNav = within(publicNav).getByRole('link', { name: 'Products' });
+    const aboutNav = within(publicNav).getByRole('link', { name: 'About Us' });
+    const contactNav = within(publicNav).getByRole('link', { name: 'Contact Us' });
+    expect(homeNav).toHaveClass('is-active');
+    expect(homeNav).not.toHaveClass('is-home-pill');
+    expect(homeNav).toHaveAttribute('aria-current', 'page');
+    expect(productsNav).not.toHaveClass('is-active');
+    expect(productsNav.querySelector('svg')).toBeNull();
+
+    fireEvent.click(productsNav);
+    expect(productsNav).toHaveClass('is-active');
+    expect(productsNav).toHaveAttribute('aria-current', 'page');
+    expect(homeNav).not.toHaveClass('is-active');
+    expect(homeNav).not.toHaveAttribute('aria-current');
+
+    fireEvent.click(aboutNav);
+    expect(aboutNav).toHaveClass('is-active');
+    expect(productsNav).not.toHaveClass('is-active');
+
+    fireEvent.click(contactNav);
+    expect(contactNav).toHaveClass('is-active');
+    expect(aboutNav).not.toHaveClass('is-active');
+
+    fireEvent.click(homeNav);
+    expect(homeNav).toHaveClass('is-active');
 
     // Categories, interactive spotlight, How It Works simulator, redesigned About Us, Contact
     expect(screen.getByRole('heading', { level: 3, name: 'Cereals and Grains' })).toBeInTheDocument();
@@ -312,6 +342,34 @@ describe('AgriLink React UI Components', () => {
     // Sign In link navigates to existing login page
     fireEvent.click(screen.getAllByRole('link', { name: 'Sign In' })[0]);
     expect(screen.getByRole('heading', { name: 'AgriLink Sign In' })).toBeInTheDocument();
+  });
+
+  it('LandingPage hides database product listings section even when an authenticated user returns to /', () => {
+    mockMatchMedia(false);
+    sessionStorage.setItem(
+      'agrilink_session_v1',
+      JSON.stringify({
+        token: 'buyer-token',
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { id: 'u1', fullName: 'Tigist Alemu', email: 'tigist@agrilink.local', role: 'BUYER' },
+      })
+    );
+    global.fetch = vi.fn();
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('link', { name: /Go to Workspace/i })).toBeInTheDocument();
+    expect(screen.queryByText('Available Listings from the Database')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'View Full Catalogue' })).not.toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('Protected routes remain inaccessible without authentication', () => {
@@ -360,7 +418,9 @@ describe('AgriLink React UI Components', () => {
     global.fetch = vi.fn().mockImplementation(async (url, init = {}) => {
       if (init.method === 'PATCH') {
         const id = String(url).split('/').slice(-2, -1)[0];
-        ordersState = ordersState.map((o) => (o.id === id ? { ...o, status: 'CANCELLED' } : o));
+        const body = init.body ? JSON.parse(init.body) : {};
+        const nextStatus = body.targetStatus || 'CANCELLED';
+        ordersState = ordersState.map((o) => (o.id === id ? { ...o, status: nextStatus } : o));
         return { ok: true, status: 200, json: async () => ordersState.find((o) => o.id === id) };
       }
       if (init.method === 'DELETE') {
@@ -387,13 +447,22 @@ describe('AgriLink React UI Components', () => {
     expect(cancelButtons).toHaveLength(2);
     fireEvent.click(cancelButtons[0]);
 
-    // Cancelling immediately decrements active numbering from #2 to #1
+    // Cancelling immediately decrements active numbering from #2 to #1 and offers Recover + Remove
     await waitFor(() => expect(screen.queryByText('#2')).not.toBeInTheDocument());
     expect(screen.getByText('#1')).toBeInTheDocument();
+    const recoverBtn = screen.getByRole('button', { name: 'Recover' });
+    expect(recoverBtn).toBeInTheDocument();
 
-    const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
-    expect(removeButtons).toHaveLength(1);
-    fireEvent.click(removeButtons[0]);
+    // Buyer recovers the accidentally cancelled order -> #2 returns and Cancel replaces Recover/Remove
+    fireEvent.click(recoverBtn);
+    await waitFor(() => expect(screen.getByText('#2')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Recover' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+
+    // Cancel again and permanently remove it
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument());
     expect(screen.getByText('#1')).toBeInTheDocument();
@@ -475,32 +544,41 @@ describe('AgriLink React UI Components', () => {
     const activeOrderId = 'aaaaaaaa-0000-0000-0000-000000000001';
     const cancelledOrderId = '7a6d78d2-0000-0000-0000-000000000002';
 
-    global.fetch = vi.fn().mockImplementation(async (url) => {
-      if (String(url).includes('/api/notifications')) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => [
-            {
-              id: 'n1',
-              title: 'New purchase request received',
-              message: 'Order #aaaaaaaa for ETB 500.00 is awaiting your review.',
-              referenceType: 'ORDER',
-              referenceId: activeOrderId,
-              read: false,
-              createdAt: '2026-12-17T10:00:00Z',
-            },
-            {
-              id: 'n2',
-              title: 'Order status updated',
-              message: 'Order #7a6d78d2 transitioned to CANCELLED.',
-              referenceType: 'ORDER',
-              referenceId: cancelledOrderId,
-              read: false,
-              createdAt: '2026-12-17T09:55:00Z',
-            },
-          ],
-        };
+    let notifState = [
+      {
+        id: 'n1',
+        title: 'New purchase request received',
+        message: 'Order #aaaaaaaa for ETB 500.00 is awaiting your review.',
+        referenceType: 'ORDER',
+        referenceId: activeOrderId,
+        read: false,
+        createdAt: '2026-12-17T10:00:00Z',
+      },
+      {
+        id: 'n2',
+        title: 'Order status updated',
+        message: 'Order #7a6d78d2 transitioned to CANCELLED.',
+        referenceType: 'ORDER',
+        referenceId: cancelledOrderId,
+        read: false,
+        createdAt: '2026-12-17T09:55:00Z',
+      },
+    ];
+
+    global.fetch = vi.fn().mockImplementation(async (url, init = {}) => {
+      const target = String(url);
+      if (target.includes('/api/notifications/') && init.method === 'PATCH') {
+        const id = target.split('/').slice(-2, -1)[0];
+        notifState = notifState.map((n) => (n.id === id ? { ...n, read: true } : n));
+        return { ok: true, status: 200, json: async () => notifState.find((n) => n.id === id) };
+      }
+      if (target.includes('/api/notifications/') && init.method === 'DELETE') {
+        const id = target.split('/').pop();
+        notifState = notifState.filter((n) => n.id !== id);
+        return { ok: true, status: 204 };
+      }
+      if (target.includes('/api/notifications')) {
+        return { ok: true, status: 200, json: async () => notifState };
       }
       return {
         ok: true,
@@ -526,6 +604,24 @@ describe('AgriLink React UI Components', () => {
     expect(screen.getByText('Order transitioned to CANCELLED.')).toBeInTheDocument();
     expect(screen.queryByText(/7a6d78d2/)).not.toBeInTheDocument();
     expect(screen.queryByText(/aaaaaaaa/)).not.toBeInTheDocument();
+
+    // Unread notifications show Mark Read only, not Remove
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    const markReadButtons = screen.getAllByRole('button', { name: 'Mark Read' });
+    expect(markReadButtons).toHaveLength(2);
+
+    // Marking the cancelled-order notification as read unlocks Remove
+    fireEvent.click(markReadButtons[1]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument());
+
+    // Removing the read notification sends DELETE and clears it from the seller's list
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(screen.queryByText('Order transitioned to CANCELLED.')).not.toBeInTheDocument());
+    expect(screen.getByText('Order #1 for ETB 500.00 is awaiting your review.')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/notifications/n2'),
+      expect.objectContaining({ method: 'DELETE' })
+    );
   });
 
   it('MyProductsPage provides inline CSV upload & validation and removes separate Import CSV sidebar item', async () => {
@@ -645,5 +741,201 @@ describe('AgriLink React UI Components', () => {
 
     await waitFor(() => expect(screen.getByText('Successfully imported 1 products.')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByText('Red Teff')).toBeInTheDocument());
+  });
+
+  it('MyProductsPage hides native no-file-chosen text and shows You chose 1..5 images per product', async () => {
+    mockMatchMedia(false);
+    sessionStorage.setItem(
+      'agrilink_session_v1',
+      JSON.stringify({
+        token: 'seller-token',
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { id: 's1', fullName: 'Abebe Kebede', email: 'seller@agrilink.local', role: 'SELLER' },
+      })
+    );
+
+    let uploadedImages = [];
+    global.fetch = vi.fn().mockImplementation(async (url, init = {}) => {
+      const target = String(url);
+      if (target.includes('/api/notifications/unread-count')) {
+        return { ok: true, status: 200, json: async () => ({ unreadCount: 0 }) };
+      }
+      if (target.includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => [{ id: 'c1', name: 'Cereals & Grains' }] };
+      }
+      if (target.includes('/api/products/p1/images') && init.method === 'POST') {
+        uploadedImages = [...uploadedImages, { id: `img-${uploadedImages.length + 1}` }];
+        return { ok: true, status: 201, json: async () => ({ id: `img-${uploadedImages.length}` }) };
+      }
+      if (target.includes('status=ACTIVE')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'p1',
+                categoryId: 'c1',
+                categoryName: 'Cereals & Grains',
+                name: 'White Maize',
+                description: 'Fresh harvest',
+                price: 4200,
+                quantity: 60,
+                unit: 'QUINTAL',
+                location: 'Adama',
+                lowStockThreshold: 5,
+                status: 'ACTIVE',
+                images: uploadedImages,
+              },
+            ],
+          }),
+        };
+      }
+      if (target.includes('status=HIDDEN')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/seller/products']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('White Maize')).toBeInTheDocument());
+    expect(screen.getByText('0/5')).toBeInTheDocument();
+    expect(screen.getByText('Choose Image')).toBeInTheDocument();
+    expect(screen.queryByText(/No file chosen/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You chose/i)).not.toBeInTheDocument();
+
+    // Choosing 1 image updates count to 1/5 and shows singular message
+    const imgInput = screen.getByLabelText('Upload image for White Maize');
+    const photo1 = new File(['png'], 'maize1.png', { type: 'image/png' });
+    fireEvent.change(imgInput, { target: { files: [photo1] } });
+
+    await waitFor(() => expect(screen.getByText('1/5')).toBeInTheDocument());
+    expect(screen.getByText('Add Image')).toBeInTheDocument();
+    expect(document.querySelector('.products-img-chosen')).toHaveTextContent('You chose 1 image');
+
+    // Choosing 4 more images reaches 5/5 max and shows plural message
+    const extraPhotos = [2, 3, 4, 5].map((n) => new File(['png'], `maize${n}.png`, { type: 'image/png' }));
+    fireEvent.change(screen.getByLabelText('Upload image for White Maize'), { target: { files: extraPhotos } });
+
+    await waitFor(() => expect(screen.getByText('5/5')).toBeInTheDocument());
+    expect(document.querySelector('.products-img-chosen')).toHaveTextContent('You chose 5 images');
+    expect(screen.queryByText('Add Image')).not.toBeInTheDocument();
+  });
+
+  it('MyProductsPage Edit button populates form, scrolls to edit card, saves PUT changes, and Cancel Edit keeps default category', async () => {
+    mockMatchMedia(false);
+    sessionStorage.setItem(
+      'agrilink_session_v1',
+      JSON.stringify({
+        token: 'seller-token',
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { id: 's1', fullName: 'Abebe Kebede', email: 'seller@agrilink.local', role: 'SELLER' },
+      })
+    );
+
+    const scrollMock = vi.fn();
+    Element.prototype.scrollIntoView = scrollMock;
+
+    let currentProduct = {
+      id: 'p1',
+      categoryId: 'c1',
+      categoryName: 'Cereals & Grains',
+      name: 'White Maize',
+      description: 'Fresh harvest',
+      price: 4200,
+      quantity: 60,
+      unit: 'QUINTAL',
+      location: 'Tilili',
+      lowStockThreshold: 5,
+      status: 'ACTIVE',
+      images: [],
+    };
+
+    global.fetch = vi.fn().mockImplementation(async (url, init = {}) => {
+      const target = String(url);
+      if (target.includes('/api/notifications/unread-count')) {
+        return { ok: true, status: 200, json: async () => ({ unreadCount: 0 }) };
+      }
+      if (target.includes('/api/categories')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            { id: 'c1', name: 'Cereals & Grains' },
+            { id: 'c2', name: 'Vegetables' },
+          ],
+        };
+      }
+      if (target.endsWith('/api/products/p1') && init.method === 'PUT') {
+        const body = JSON.parse(init.body);
+        const catName = body.categoryId === 'c2' ? 'Vegetables' : 'Cereals & Grains';
+        currentProduct = {
+          ...currentProduct,
+          ...body,
+          categoryName: catName,
+        };
+        return { ok: true, status: 200, json: async () => currentProduct };
+      }
+      if (target.includes('status=ACTIVE')) {
+        return { ok: true, status: 200, json: async () => ({ items: [currentProduct] }) };
+      }
+      if (target.includes('status=HIDDEN')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/seller/products']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('White Maize')).toBeInTheDocument());
+
+    // Click Edit on product row -> form switches to Edit Product mode, scrolls into view, populates fields
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Edit Product' })).toBeInTheDocument();
+    expect(screen.getByText('Editing: White Maize')).toBeInTheDocument();
+    expect(scrollMock).toHaveBeenCalled();
+    expect(screen.getByLabelText('Product Name')).toHaveValue('White Maize');
+    expect(screen.getByLabelText('Price (ETB)')).toHaveValue(4200);
+    expect(screen.getByLabelText('Quantity')).toHaveValue(60);
+    expect(screen.getByLabelText('Location')).toHaveValue('Tilili');
+
+    // Cancel Edit preserves valid default category so form isn't broken
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Edit' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Register New Product' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Category')).toHaveValue('c1');
+
+    // Re-enter Edit, modify fields, and Save Changes
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Product Name'), { target: { value: 'Cleaned White Maize' } });
+    fireEvent.change(screen.getByLabelText('Price (ETB)'), { target: { value: '4500' } });
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '75' } });
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Injibara' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(screen.getByText('Product updated successfully.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Cleaned White Maize')).toBeInTheDocument());
+    expect(screen.getByText(/ETB 4,500\.00/)).toBeInTheDocument();
+    expect(screen.getByText('75 QUINTAL')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/products/p1'),
+      expect.objectContaining({ method: 'PUT' })
+    );
   });
 });

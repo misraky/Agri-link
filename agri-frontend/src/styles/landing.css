@@ -115,36 +115,71 @@
   gap: 18px;
 }
 
+.landing-page section[id] {
+  scroll-margin-top: 76px;
+}
+
 .landing-nav-center {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 12px;
   margin: 0 auto;
 }
 
 .landing-nav-center > a {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   color: #2A3A30;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 0.93rem;
   text-decoration: none;
-  padding: 7px 4px;
+  padding: 9px 12px;
   border-radius: 999px;
-  transition: color 0.18s ease, background 0.18s ease;
+  transition: color 0.2s ease, background 0.2s ease, transform 0.18s ease;
 }
 
-.landing-nav-center > a:hover {
-  color: var(--lp-green-dark);
-  text-decoration: none;
+.landing-nav-center > a::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--lp-green-dark);
+  transform: scaleX(0);
+  transform-origin: center;
+  opacity: 0;
+  transition: transform 0.22s ease, opacity 0.22s ease, background 0.2s ease;
 }
 
-.landing-nav-center > a.is-home-pill {
+.landing-nav-center > a:hover,
+.landing-nav-center > a:focus-visible {
   background: var(--lp-sage-pill);
   color: var(--lp-green-deep);
+  text-decoration: none;
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.landing-nav-center > a:not(.is-active):hover::after,
+.landing-nav-center > a:not(.is-active):focus-visible::after {
+  background: var(--lp-green-bright);
+  opacity: 0.85;
+  transform: scaleX(0.76);
+}
+
+.landing-nav-center > a.is-active {
+  color: var(--lp-green-deep);
   font-weight: 700;
-  padding: 8px 18px;
+}
+
+.landing-nav-center > a.is-active::after {
+  background: linear-gradient(90deg, var(--lp-green-deep) 0%, var(--lp-green-bright) 100%);
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .landing-nav-cta {
@@ -681,25 +716,6 @@
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
-}
-
-.landing-live-products {
-  margin-top: 38px;
-  padding-top: 30px;
-  border-top: 1px solid var(--lp-border);
-}
-
-.landing-live-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.landing-live-head h3 {
-  margin: 0;
 }
 
 /* Split Headers for Sections 02 & 03 */

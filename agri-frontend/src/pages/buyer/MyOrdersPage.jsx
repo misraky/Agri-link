@@ -18,6 +18,7 @@ export function MyOrdersPage() {
   const [selected, setSelected] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
 
@@ -55,6 +56,7 @@ export function MyOrdersPage() {
   const cancelOrder = async (orderId) => {
     setBusyId(orderId);
     setError('');
+    setMessage('');
     try {
       const updated = await orderApi.transition(token, orderId, 'CANCELLED', 'Cancelled by buyer');
       await loadOrders();
@@ -64,8 +66,30 @@ export function MyOrdersPage() {
         setSelected(null);
         setHistory([]);
       }
+      setMessage('Order cancelled. You can recover it anytime before removing it.');
     } catch (err) {
       setError(err.message || 'Could not cancel order.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const recoverOrder = async (orderId) => {
+    setBusyId(orderId);
+    setError('');
+    setMessage('');
+    try {
+      const updated = await orderApi.transition(token, orderId, 'PENDING', 'Recovered by buyer');
+      await loadOrders();
+      if (!statusFilter || statusFilter === updated.status) {
+        await inspectOrder(updated);
+      } else if (selected?.id === orderId) {
+        setSelected(null);
+        setHistory([]);
+      }
+      setMessage('Order recovered and restored to PENDING for seller review.');
+    } catch (err) {
+      setError(err.message || 'Could not recover order.');
     } finally {
       setBusyId(null);
     }
@@ -74,6 +98,7 @@ export function MyOrdersPage() {
   const removeOrder = async (orderId) => {
     setBusyId(orderId);
     setError('');
+    setMessage('');
     try {
       await orderApi.remove(token, orderId);
       if (selected?.id === orderId) {
@@ -81,6 +106,7 @@ export function MyOrdersPage() {
         setHistory([]);
       }
       await loadOrders();
+      setMessage('Order removed from history.');
     } catch (err) {
       setError(err.message || 'Could not remove order.');
     } finally {
@@ -91,6 +117,7 @@ export function MyOrdersPage() {
   return (
     <div>
       <h1 style={{ marginTop: 0 }}>My Purchase Requests</h1>
+      {message ? <div className="alert alert-success">{message}</div> : null}
       <div className="card row-flex">
         <div className="form-field" style={{ width: 200, marginBottom: 0 }}>
           <label htmlFor="buyer-order-status">Filter by Status</label>
@@ -134,11 +161,16 @@ export function MyOrdersPage() {
                   <td><StatusBadge status={o.status} /></td>
                   <td>{formatCurrencyEtb(o.totalAmount)}</td>
                   <td>{formatAddisDateTime(o.createdAt)}</td>
-                  <td style={{ display: 'flex', gap: 6 }}>
+                  <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => inspectOrder(o)}>Details</button>
                     {o.status === 'PENDING' ? (
                       <AsyncButton className="btn btn-danger btn-sm" loading={busyId === o.id} onClick={() => cancelOrder(o.id)}>
                         Cancel
+                      </AsyncButton>
+                    ) : null}
+                    {o.status === 'CANCELLED' ? (
+                      <AsyncButton className="btn btn-primary btn-sm" loading={busyId === o.id} onClick={() => recoverOrder(o.id)}>
+                        Recover
                       </AsyncButton>
                     ) : null}
                     {isRemovableOrderStatus(o.status) ? (

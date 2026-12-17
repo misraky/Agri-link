@@ -62,13 +62,13 @@ export function formatNotificationMessage(notification, activeOrderNumbers, orde
     const status = orderStatusById?.get(notification.referenceId);
     const stripped = raw.replace(/Order\s+#[0-9a-f]+\b/gi, 'Order');
     if (status === 'REJECTED' || /\bREJECTED\b/i.test(raw)) {
-      return stripped.replace(/\bis awaiting your review\.?/i, '(rejected).');
+      return stripped.replace(/(?:\band\s+awaits|\bis\s+awaiting)\s+your\s+review\.?/i, '(rejected).');
     }
     if (status === 'CANCELLED' || /\bCANCELLED\b/i.test(raw)) {
-      return stripped.replace(/\bis awaiting your review\.?/i, '(cancelled).');
+      return stripped.replace(/(?:\band\s+awaits|\bis\s+awaiting)\s+your\s+review\.?/i, '(cancelled).');
     }
     if (orderStatusById && !orderStatusById.has(notification.referenceId)) {
-      return stripped.replace(/\bis awaiting your review\.?/i, '(removed).');
+      return stripped.replace(/(?:\band\s+awaits|\bis\s+awaiting)\s+your\s+review\.?/i, '(removed).');
     }
     return stripped;
   }

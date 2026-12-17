@@ -676,6 +676,93 @@ tbody tr:hover {
 .products-table-scroll {
   overflow-x: auto;
 }
+.products-img-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.products-img-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.products-img-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sage-bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.products-img-count.is-full {
+  background: var(--sage-pill);
+  border-color: #B7D4A8;
+  color: var(--green-deep);
+}
+.products-img-btn {
+  white-space: nowrap;
+}
+.products-img-btn.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.products-img-file-input:focus-visible + .products-img-btn {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 2px;
+}
+.products-img-chosen {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--sage-pill);
+  border: 1px solid #C6DBC0;
+  color: var(--green-deep);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.products-top-anchor {
+  scroll-margin-top: 84px;
+}
+.products-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.products-form-card.is-editing {
+  border-color: var(--green-dark);
+  border-top: 4px solid var(--green-dark);
+  box-shadow: 0 14px 32px rgba(30, 84, 43, 0.14);
+}
+.products-editing-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--sage-pill);
+  border: 1px solid #B7D4A8;
+  color: var(--green-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+tbody tr.products-row-editing {
+  background: #EDF6E5;
+}
 
 .auth-wrap {
   max-width: 460px;

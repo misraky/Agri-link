@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { notificationApi } from '../../api/otherApis';
 import { orderApi } from '../../api/orderApi';
+import { AsyncButton } from '../../components/AsyncButton';
 import { DataStateWrapper } from '../../components/DataStateWrapper';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -16,6 +17,8 @@ export function NotificationsPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState(null);
+  const [markingAll, setMarkingAll] = useState(false);
 
   const orderNumbers = useMemo(() => buildOrderDisplayNumberMap(orders), [orders]);
   const orderStatusById = useMemo(
@@ -43,13 +46,42 @@ export function NotificationsPage() {
   useEffect(() => { load(); }, [load]);
 
   const markRead = async (id) => {
-    await notificationApi.markRead(token, id);
-    await load();
+    setBusyId(id);
+    setError('');
+    try {
+      await notificationApi.markRead(token, id);
+      await load();
+    } catch (err) {
+      setError(err.message || 'Could not mark notification as read.');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const markAllRead = async () => {
-    await notificationApi.markAllRead(token);
-    await load();
+    setMarkingAll(true);
+    setError('');
+    try {
+      await notificationApi.markAllRead(token);
+      await load();
+    } catch (err) {
+      setError(err.message || 'Could not mark all notifications as read.');
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  const removeNotification = async (id) => {
+    setBusyId(id);
+    setError('');
+    try {
+      await notificationApi.remove(token, id);
+      await load();
+    } catch (err) {
+      setError(err.message || 'Could not remove notification.');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -60,7 +92,9 @@ export function NotificationsPage() {
           <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
           Unread only
         </label>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={markAllRead}>Mark All as Read</button>
+        <AsyncButton className="btn btn-secondary btn-sm" loading={markingAll} onClick={markAllRead}>
+          Mark All as Read
+        </AsyncButton>
       </div>
       <DataStateWrapper loading={loading} error={error} empty={items.length === 0} emptyMessage="No notifications to display." onRetry={load}>
         {items.map((n) => (
@@ -72,9 +106,25 @@ export function NotificationsPage() {
             <p style={{ margin: '6px 0' }}>
               {formatNotificationMessage(n, orderNumbers, orderStatusById)}
             </p>
-            {!n.read ? (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => markRead(n.id)}>Mark Read</button>
-            ) : null}
+            <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
+              {!n.read ? (
+                <AsyncButton
+                  className="btn btn-secondary btn-sm"
+                  loading={busyId === n.id}
+                  onClick={() => markRead(n.id)}
+                >
+                  Mark Read
+                </AsyncButton>
+              ) : (
+                <AsyncButton
+                  className="btn btn-danger btn-sm"
+                  loading={busyId === n.id}
+                  onClick={() => removeNotification(n.id)}
+                >
+                  Remove
+                </AsyncButton>
+              )}
+            </div>
           </div>
         ))}
       </DataStateWrapper>

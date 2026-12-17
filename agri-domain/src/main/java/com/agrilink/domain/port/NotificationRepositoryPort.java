@@ -11,4 +11,5 @@ public interface NotificationRepositoryPort {
     long countUnread(UUID recipientId);
     Optional<Notification> findById(UUID id);
     void markAllRead(UUID recipientId);
+    void deleteById(UUID id);
 }

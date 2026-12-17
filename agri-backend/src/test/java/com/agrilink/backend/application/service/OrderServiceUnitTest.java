@@ -11,6 +11,7 @@ import com.agrilink.common.enums.ProductStatus;
 import com.agrilink.common.enums.Role;
 import com.agrilink.common.enums.Unit;
 import com.agrilink.domain.exception.ConflictException;
+import com.agrilink.domain.exception.ForbiddenException;
 import com.agrilink.domain.exception.InsufficientStockException;
 import com.agrilink.domain.model.*;
 import com.agrilink.domain.port.OrderRepositoryPort;
@@ -101,6 +102,60 @@ class OrderServiceUnitTest {
 
         assertTrue(orderPort.findById(orderResp.id()).isEmpty());
         assertTrue(orderPort.findHistoryByOrderId(orderResp.id()).isEmpty());
+    }
+
+    @Test
+    void buyerCanRecoverCancelledOrderWithStockReReservationAndBlocksAdminCancelledRecovery() {
+        UUID sellerId = UUID.randomUUID();
+        UUID buyerId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        UUID productId = UUID.randomUUID();
+
+        InMemoryProductPort productPort = new InMemoryProductPort();
+        productPort.save(new Product(
+                productId, sellerId, "Seller", "+251900000", "Awi Farm", "Injibara",
+                UUID.randomUUID(), "Cereals", "Teff", "Clean white teff",
+                new BigDecimal("100.00"), new BigDecimal("10"), Unit.KG, "Injibara",
+                ProductStatus.ACTIVE, 5, 0L, Instant.now(), List.of()
+        ));
+        InMemoryOrderPort orderPort = new InMemoryOrderPort();
+        OrderService service = new OrderService(orderPort, productPort, e -> {});
+
+        // Buyer places order for 7 KG -> stock becomes 3
+        var orderResp = service.placeOrder(buyerId, new PlaceOrderRequest(
+                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("7"))), null, "rec-tok-1"
+        ));
+        assertEquals(new BigDecimal("3"), productPort.findById(productId).orElseThrow().quantity());
+
+        // Buyer accidentally cancels -> stock restored to 10
+        service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
+                new TransitionOrderRequest(OrderStatus.CANCELLED, "Misclick"));
+        assertEquals(new BigDecimal("10"), productPort.findById(productId).orElseThrow().quantity());
+
+        // Buyer recovers order -> back to PENDING and stock re-reserved to 3
+        var recovered = service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
+                new TransitionOrderRequest(OrderStatus.PENDING, "Recovered by buyer"));
+        assertEquals(OrderStatus.PENDING, recovered.status());
+        assertEquals(new BigDecimal("3"), productPort.findById(productId).orElseThrow().quantity());
+
+        // Cancel again, deplete stock below 7, then recovery fails with 409 InsufficientStockException
+        service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
+                new TransitionOrderRequest(OrderStatus.CANCELLED, "Cancelled again"));
+        productPort.decrementStockIfAvailable(productId, new BigDecimal("5")); // leaves 5 < 7
+        assertThrows(InsufficientStockException.class, () ->
+                service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
+                        new TransitionOrderRequest(OrderStatus.PENDING, null)));
+
+        // Restore stock and verify admin-cancelled order cannot be recovered by buyer
+        productPort.restoreStock(productId, new BigDecimal("5"));
+        var secondOrder = service.placeOrder(buyerId, new PlaceOrderRequest(
+                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("2"))), null, "rec-tok-2"
+        ));
+        service.transitionStatus(adminId, Role.ADMIN, secondOrder.id(),
+                new TransitionOrderRequest(OrderStatus.CANCELLED, "Policy hold"));
+        assertThrows(ForbiddenException.class, () ->
+                service.transitionStatus(buyerId, Role.BUYER, secondOrder.id(),
+                        new TransitionOrderRequest(OrderStatus.PENDING, null)));
     }
 
     static class InMemoryProductPort implements ProductRepositoryPort {

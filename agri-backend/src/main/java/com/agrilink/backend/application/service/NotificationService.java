@@ -3,6 +3,7 @@ package com.agrilink.backend.application.service;
 import com.agrilink.backend.api.mapper.DtoMapper;
 import com.agrilink.common.dto.NotificationDtos.NotificationResponse;
 import com.agrilink.common.enums.NotificationType;
+import com.agrilink.domain.exception.ConflictException;
 import com.agrilink.domain.exception.ForbiddenException;
 import com.agrilink.domain.exception.NotFoundException;
 import com.agrilink.domain.model.Notification;
@@ -59,5 +60,18 @@ public class NotificationService {
     @Transactional
     public void markAllRead(UUID userId) {
         notifRepo.markAllRead(userId);
+    }
+
+    @Transactional
+    public void deleteNotification(UUID userId, UUID notificationId) {
+        Notification n = notifRepo.findById(notificationId)
+                .orElseThrow(() -> new NotFoundException("Notification not found."));
+        if (!n.recipientId().equals(userId)) {
+            throw new ForbiddenException("Cannot remove another user's notification.");
+        }
+        if (!n.read()) {
+            throw new ConflictException("NOTIFICATION_UNREAD", "Please mark this notification as read before removing it.");
+        }
+        notifRepo.deleteById(notificationId);
     }
 }

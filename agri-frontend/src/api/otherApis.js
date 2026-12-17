@@ -6,6 +6,7 @@ export const notificationApi = {
   unreadCount: (token, signal) => apiRequest('/api/notifications/unread-count', { token, signal }),
   markRead: (token, id) => apiRequest(`/api/notifications/${id}/read`, { method: 'PATCH', token }),
   markAllRead: (token) => apiRequest('/api/notifications/read-all', { method: 'PATCH', token }),
+  remove: (token, id) => apiRequest(`/api/notifications/${id}`, { method: 'DELETE', token }),
 };
 
 export const reportApi = {
