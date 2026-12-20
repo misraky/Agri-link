@@ -9,6 +9,7 @@ import { AuthProvider } from '../context/AuthContext';
 import { BasketProvider } from '../context/BasketContext';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
+import { BrowseProductsPage } from '../pages/buyer/BrowseProductsPage';
 import { MyOrdersPage } from '../pages/buyer/MyOrdersPage';
 import { IncomingOrdersPage } from '../pages/seller/IncomingOrdersPage';
 import { NotificationsPage } from '../pages/shared/NotificationsPage';
@@ -919,7 +920,7 @@ describe('AgriLink React UI Components', () => {
     // Cancel Edit preserves valid default category so form isn't broken
     fireEvent.click(screen.getByRole('button', { name: 'Cancel Edit' }));
     expect(screen.getByRole('heading', { level: 2, name: 'Register New Product' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Category')).toHaveValue('c1');
+    expect(screen.getByLabelText('Category')).toHaveAttribute('data-value', 'c1');
 
     // Re-enter Edit, modify fields, and Save Changes
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
@@ -936,6 +937,234 @@ describe('AgriLink React UI Components', () => {
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/products/p1'),
       expect.objectContaining({ method: 'PUT' })
+    );
+  });
+
+  it('MyProductsPage keeps row Images column clean and reveals Edit Image controls when clicking Edit', async () => {
+    mockMatchMedia(false);
+    sessionStorage.setItem(
+      'agrilink_session_v1',
+      JSON.stringify({
+        token: 'seller-token',
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { id: 's1', fullName: 'Abebe Kebede', email: 'seller@agrilink.local', role: 'SELLER' },
+      })
+    );
+    Element.prototype.scrollIntoView = vi.fn();
+
+    let productImages = [1, 2, 3, 4, 5].map((n) => ({
+      id: `img-${n}`,
+      contentType: 'image/png',
+      sizeBytes: 100,
+    }));
+
+    global.fetch = vi.fn().mockImplementation(async (url, init = {}) => {
+      const target = String(url);
+      if (target.includes('/api/notifications/unread-count')) {
+        return { ok: true, status: 200, json: async () => ({ unreadCount: 0 }) };
+      }
+      if (target.includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => [{ id: 'c1', name: 'Cereals & Grains' }] };
+      }
+      if (target.includes('/api/products/p1/images/') && init.method === 'PUT') {
+        const oldId = target.split('/').pop();
+        const nextId = `${oldId}-updated`;
+        productImages = productImages.map((img) =>
+          img.id === oldId ? { ...img, id: nextId, contentType: 'image/jpeg' } : img
+        );
+        return { ok: true, status: 200, json: async () => ({ id: nextId, contentType: 'image/jpeg' }) };
+      }
+      if (target.includes('/api/products/p1/images/') && init.method === 'DELETE') {
+        const delId = target.split('/').pop();
+        productImages = productImages.filter((img) => img.id !== delId);
+        return { ok: true, status: 204 };
+      }
+      if (target.includes('status=ACTIVE')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'p1',
+                categoryId: 'c1',
+                categoryName: 'Cereals & Grains',
+                name: 'White Maize',
+                description: 'Fresh harvest',
+                price: 4200,
+                quantity: 60,
+                unit: 'QUINTAL',
+                location: 'Tilili',
+                lowStockThreshold: 5,
+                status: 'ACTIVE',
+                images: productImages,
+              },
+            ],
+          }),
+        };
+      }
+      if (target.includes('status=HIDDEN')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/seller/products']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByText('White Maize')).toBeInTheDocument());
+    expect(screen.getByText('5/5')).toBeInTheDocument();
+    expect(screen.getByText('You chose 5 images')).toBeInTheDocument();
+    // Before clicking Edit, table row stays clean with no inline Edit Image / Change / Remove chips
+    expect(screen.queryByText('Edit Image')).not.toBeInTheDocument();
+    expect(screen.queryByText('Product Images (5/5)')).not.toBeInTheDocument();
+
+    // Open Edit Product panel -> Product Images (5/5) appears with Edit Image and Remove controls
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByText('Product Images (5/5)')).toBeInTheDocument();
+    expect(screen.getAllByText('Edit Image')).toHaveLength(5);
+
+    // Replace image 1 from inside Edit Product panel even at 5/5 max images
+    const editReplaceInput = screen.getByLabelText('Edit form change image 1 for White Maize');
+    const updatedPhoto = new File(['jpg'], 'updated-maize.jpg', { type: 'image/jpeg' });
+    fireEvent.change(editReplaceInput, { target: { files: [updatedPhoto] } });
+
+    await waitFor(() => expect(screen.getByText('Product image updated.')).toBeInTheDocument());
+    expect(productImages[0].id).toBe('img-1-updated');
+    expect(screen.getByText('5/5')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/products/p1/images/img-1'),
+      expect.objectContaining({ method: 'PUT' })
+    );
+
+    // Remove image 2 from Edit Product panel -> drops 5/5 -> 4/5 and unlocks Add Image
+    fireEvent.click(screen.getByRole('button', { name: 'Edit form remove image 2 for White Maize' }));
+    await waitFor(() => expect(screen.getByText('Product image removed.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('4/5')).toBeInTheDocument());
+    expect(screen.getByText('Product Images (4/5)')).toBeInTheDocument();
+    expect(screen.getByText('You chose 4 images')).toBeInTheDocument();
+    expect(screen.getByText('Add Image')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/products/p1/images/img-2'),
+      expect.objectContaining({ method: 'DELETE' })
+    );
+  });
+
+  it('CategorySelect on Seller and Buyer dashboards orders Our Categories matching public page and updates selection cleanly', async () => {
+    mockMatchMedia(false);
+    const alignedCategories = [
+      { id: 'c6', name: 'Other Agricultural Products', description: 'Honey and dairy' },
+      { id: 'c3', name: 'Fruits', description: 'Orchard fruits' },
+      { id: 'c1', name: 'Cereals and Grains', description: 'Grains and teff' },
+      { id: 'c5', name: 'Oilseeds', description: 'Sesame and niger seed' },
+      { id: 'c4', name: 'Pulses and Legumes', description: 'Chickpeas and lentils' },
+      { id: 'c2', name: 'Vegetables', description: 'Potatoes and onions' },
+    ];
+
+    // 1. Seller dashboard custom CategorySelect orders canonical 01..06 categories
+    sessionStorage.setItem(
+      'agrilink_session_v1',
+      JSON.stringify({
+        token: 'seller-token',
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { id: 's1', fullName: 'Abebe Kebede', email: 'seller@agrilink.local', role: 'SELLER' },
+      })
+    );
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => alignedCategories };
+      }
+      if (target.includes('/api/products')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ unreadCount: 0 }) };
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/seller/products']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const sellerCatTrigger = await waitFor(() => screen.getByLabelText('Category'));
+    await waitFor(() => expect(sellerCatTrigger).toHaveAttribute('data-value', 'c1'));
+    expect(sellerCatTrigger).toHaveTextContent('Cereals and Grains');
+
+    fireEvent.click(sellerCatTrigger);
+    const sellerOptions = screen.getAllByRole('option').map((el) => el.textContent);
+    expect(sellerOptions[0]).toContain('Cereals and Grains');
+    expect(sellerOptions[1]).toContain('Vegetables');
+    expect(sellerOptions[2]).toContain('Fruits');
+    expect(sellerOptions[3]).toContain('Pulses and Legumes');
+    expect(sellerOptions[4]).toContain('Oilseeds');
+    expect(sellerOptions[5]).toContain('Other Agricultural Products');
+
+    fireEvent.click(screen.getByRole('option', { name: /Fruits/i }));
+    expect(sellerCatTrigger).toHaveAttribute('data-value', 'c3');
+    expect(sellerCatTrigger).toHaveTextContent('Fruits');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    unmount();
+    sessionStorage.clear();
+
+    // 2. Buyer BrowseProductsPage custom CategorySelect includes All Categories + Our Categories and filters queries
+    sessionStorage.setItem(
+      'agrilink_session_v1',
+      JSON.stringify({
+        token: 'buyer-token',
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { id: 'b1', fullName: 'Tigist Alemu', email: 'buyer@agrilink.local', role: 'BUYER' },
+      })
+    );
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => alignedCategories };
+      }
+      if (target.includes('/api/products')) {
+        return { ok: true, status: 200, json: async () => ({ items: [], page: 0, totalPages: 0, totalElements: 0 }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ unreadCount: 0 }) };
+    });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <BasketProvider>
+            <BrowseProductsPage />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const buyerCatTrigger = await waitFor(() => screen.getByLabelText('Category'));
+    expect(buyerCatTrigger).toHaveTextContent('All Categories');
+    fireEvent.click(buyerCatTrigger);
+
+    const buyerOptions = screen.getAllByRole('option').map((el) => el.textContent);
+    expect(buyerOptions[0]).toContain('All Categories');
+    expect(buyerOptions[1]).toContain('Cereals and Grains');
+    expect(buyerOptions[6]).toContain('Other Agricultural Products');
+
+    fireEvent.click(screen.getByRole('option', { name: /Oilseeds/i }));
+    expect(buyerCatTrigger).toHaveAttribute('data-value', 'c5');
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('categoryId=c5'),
+        expect.anything()
+      )
     );
   });
 });

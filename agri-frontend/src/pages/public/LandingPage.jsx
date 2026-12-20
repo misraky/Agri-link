@@ -13,58 +13,22 @@ import { BrandMark as BrandLeafIcon } from '../../components/BrandMark';
 import { FormField } from '../../components/FormField';
 import { useAuth } from '../../context/AuthContext';
 import { homeRouteForRole } from '../../routes/ProtectedRoute';
+import { PUBLIC_CATEGORY_DEFINITIONS } from '../../utils/categoryMeta';
 import { validateEmail } from '../../utils/formatters';
 
-const CATEGORIES = [
-  {
-    code: '01',
-    name: 'Cereals and Grains',
-    image: catCerealsImg,
-    units: 'QUINTAL · KG · BAG',
-    sample: 'White Magna Teff, White Maize, Highland Barley',
-    description: 'Staple highland and lowland grains including teff, maize, wheat, barley, and sorghum.',
-  },
-  {
-    code: '02',
-    name: 'Vegetables',
-    image: catVegetablesImg,
-    units: 'KG · QUINTAL · BAG',
-    sample: 'Red Shallot Onions, Highland Potatoes, Tomatoes',
-    description: 'Farm-fresh red onions, potatoes, tomatoes, peppers, and seasonal market vegetables.',
-  },
-  {
-    code: '03',
-    name: 'Fruits',
-    image: catFruitsImg,
-    units: 'KG · PIECE · BAG',
-    sample: 'Orchard Citrus, Avocado, Mangoes & Bananas',
-    description: 'Fresh orchard and seasonal produce supplied directly by local growers and cooperatives.',
-  },
-  {
-    code: '04',
-    name: 'Pulses and Legumes',
-    image: catPulsesImg,
-    units: 'BAG · QUINTAL · KG',
-    sample: 'Red Kidney Beans, Chickpeas, Lentils, Fava Beans',
-    description: 'Protein-rich dried chickpeas, lentils, fava beans, and haricot beans in bulk or retail.',
-  },
-  {
-    code: '05',
-    name: 'Oilseeds',
-    image: catOilseedsImg,
-    units: 'QUINTAL · KG · BAG',
-    sample: 'Sesame Seed, Niger Seed, Flaxseed, Sunflower',
-    description: 'Quality oilseed crops such as sesame, niger seed, flaxseed, and sunflower harvests.',
-  },
-  {
-    code: '06',
-    name: 'Other Agricultural Products',
-    image: catOtherImg,
-    units: 'KG · LITRE · PIECE',
-    sample: 'Awi Forest White Honey, Farm Butter, Spices',
-    description: 'Natural forest honey, dairy products, spices, and other farm-origin commodities.',
-  },
-];
+const CATEGORY_IMAGES = {
+  cereals: catCerealsImg,
+  vegetables: catVegetablesImg,
+  fruits: catFruitsImg,
+  pulses: catPulsesImg,
+  oilseeds: catOilseedsImg,
+  other: catOtherImg,
+};
+
+const CATEGORIES = PUBLIC_CATEGORY_DEFINITIONS.map((item) => ({
+  ...item,
+  image: CATEGORY_IMAGES[item.kind],
+}));
 
 const HERO_FEATURE_BADGE = {
   label: 'Fresh & Quality Products',

@@ -67,12 +67,20 @@ public class DevSeedInitializer implements ApplicationRunner {
             ));
         }
 
-        if (categoryRepo.findAll(false).isEmpty()) {
-            Category cereals = categoryRepo.save(new Category(UUID.randomUUID(), "Cereals & Grains", "Teff, maize, wheat, and barley", true));
-            Category pulses = categoryRepo.save(new Category(UUID.randomUUID(), "Pulses & Legumes", "Chickpeas, lentils, and fava beans", true));
-            Category vegetables = categoryRepo.save(new Category(UUID.randomUUID(), "Vegetables", "Onions, potatoes, tomatoes, and peppers", true));
-            Category honeyDairy = categoryRepo.save(new Category(UUID.randomUUID(), "Honey & Dairy", "Natural honey, butter, and cheese", true));
+        Category cereals = ensureCategory("Cereals and Grains", "Cereals & Grains",
+                "Staple highland and lowland grains including teff, maize, wheat, barley, and sorghum.");
+        Category vegetables = ensureCategory("Vegetables", null,
+                "Farm-fresh red onions, potatoes, tomatoes, peppers, and seasonal market vegetables.");
+        ensureCategory("Fruits", null,
+                "Fresh orchard and seasonal produce supplied directly by local growers and cooperatives.");
+        Category pulses = ensureCategory("Pulses and Legumes", "Pulses & Legumes",
+                "Protein-rich dried chickpeas, lentils, fava beans, and haricot beans in bulk or retail.");
+        ensureCategory("Oilseeds", null,
+                "Quality oilseed crops such as sesame, niger seed, flaxseed, and sunflower harvests.");
+        Category otherProducts = ensureCategory("Other Agricultural Products", "Honey & Dairy",
+                "Natural forest honey, dairy products, spices, and other farm-origin commodities.");
 
+        if (!userRepo.existsByEmail("seller@agrilink.local")) {
             User seller = userRepo.save(new User(
                     UUID.randomUUID(),
                     "seller@agrilink.local",
@@ -86,17 +94,19 @@ public class DevSeedInitializer implements ApplicationRunner {
                             "Direct producer and collector of highland cereals, potatoes, and natural honey.")
             ));
 
-            userRepo.save(new User(
-                    UUID.randomUUID(),
-                    "buyer@agrilink.local",
-                    passwordEncoder.encode("Buyer@12345"),
-                    "Tigist Alemu",
-                    "+251918445566",
-                    Role.BUYER,
-                    UserStatus.ACTIVE,
-                    Instant.now(),
-                    null
-            ));
+            if (!userRepo.existsByEmail("buyer@agrilink.local")) {
+                userRepo.save(new User(
+                        UUID.randomUUID(),
+                        "buyer@agrilink.local",
+                        passwordEncoder.encode("Buyer@12345"),
+                        "Tigist Alemu",
+                        "+251918445566",
+                        Role.BUYER,
+                        UserStatus.ACTIVE,
+                        Instant.now(),
+                        null
+                ));
+            }
 
             List<Product> samples = List.of(
                     sampleProduct(seller, cereals, "White Magna Teff", "Grade-A cleaned highland white teff.", "9800.00", "45.000", Unit.QUINTAL, "Injibara", 5),
@@ -104,11 +114,23 @@ public class DevSeedInitializer implements ApplicationRunner {
                     sampleProduct(seller, vegetables, "Red Shallot Onions", "Freshly harvested dry red onions.", "85.00", "320.000", Unit.KG, "Chagni", 25),
                     sampleProduct(seller, vegetables, "Highland Potatoes", "Sorted medium-large ware potatoes.", "42.00", "500.000", Unit.KG, "Injibara", 30),
                     sampleProduct(seller, pulses, "Red Kidney Beans", "Clean dry beans packed in 50 kg bags.", "5400.00", "22.000", Unit.BAG, "Kosober", 4),
-                    sampleProduct(seller, honeyDairy, "Awi Forest White Honey", "Unprocessed highland white honey.", "720.00", "35.000", Unit.KG, "Banja", 5)
+                    sampleProduct(seller, otherProducts, "Awi Forest White Honey", "Unprocessed highland white honey.", "720.00", "35.000", Unit.KG, "Banja", 5)
             );
             productRepo.saveAll(samples);
-            log.info("Seeded sample AgriLink categories, users, and {} products under dev profile.", samples.size());
+            log.info("Seeded sample AgriLink users and {} products under dev profile.", samples.size());
         }
+    }
+
+    private Category ensureCategory(String canonicalName, String legacyAlias, String description) {
+        return categoryRepo.findByNameIgnoreCase(canonicalName)
+                .or(() -> legacyAlias != null ? categoryRepo.findByNameIgnoreCase(legacyAlias) : java.util.Optional.empty())
+                .map(existing -> {
+                    if (existing.name().equals(canonicalName) && existing.active()) {
+                        return existing;
+                    }
+                    return categoryRepo.save(new Category(existing.id(), canonicalName, description, true));
+                })
+                .orElseGet(() -> categoryRepo.save(new Category(UUID.randomUUID(), canonicalName, description, true)));
     }
 
     private Product sampleProduct(User seller, Category cat, String name, String desc,
