@@ -169,12 +169,11 @@ export function MyProductsPage() {
         uploadedCount += 1;
       }
       await loadAll();
-      const total = Math.min(5, currentCount + uploadedCount);
-      const countText = total === 1 ? '1 image' : `${total} images`;
+      const countText = uploadedCount === 1 ? '1 image' : `${uploadedCount} images`;
       setMessage(
         trimmed
-          ? `Uploaded ${uploadedCount} image${uploadedCount === 1 ? '' : 's'} (max 5 per product). You chose ${countText}.`
-          : `You chose ${countText}.`
+          ? `Uploaded ${countText} (max 5 per product).`
+          : `Uploaded ${countText}.`
       );
     } catch (err) {
       if (uploadedCount > 0) {
@@ -539,7 +538,6 @@ export function MyProductsPage() {
                   const isMaxImages = imageCount >= 5;
                   const isUploadingThis = uploadingImageForId === p.id;
                   const imageInputId = `product-image-${p.id}`;
-                  const chosenText = imageCount === 1 ? 'You chose 1 image' : `You chose ${imageCount} images`;
 
                   const isEditingThis = editingId === p.id;
 
@@ -575,9 +573,6 @@ export function MyProductsPage() {
                             >
                               {isUploadingThis ? 'Uploading...' : imageCount === 0 ? 'Choose Image' : 'Add Image'}
                             </label>
-                          ) : null}
-                          {imageCount > 0 ? (
-                            <span className="products-img-chosen">{chosenText}</span>
                           ) : null}
                         </div>
                       </td>
