@@ -50,7 +50,7 @@ export function ReportsPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>{role === 'ADMIN' ? 'Platform Reports' : 'Sales & Order Reports'}</h1>
+      <div className="page-header"><h1>{role === 'ADMIN' ? 'Platform Reports' : 'Sales & Order Reports'}</h1></div>
       <div className="card row-flex">
         <div className="form-field">
           <label htmlFor="rep-from">From</label>
@@ -86,6 +86,7 @@ export function ReportsPage() {
             {sales.rows.length === 0 ? (
               <p style={{ color: 'var(--muted)' }}>No completed sales data for the selected date range.</p>
             ) : (
+              <div className="table-scroll">
               <table>
                 <thead>
                   <tr><th>Group</th><th>Completed Orders</th><th>Total Quantity</th><th>Revenue</th></tr>
@@ -101,6 +102,7 @@ export function ReportsPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         ) : null}
@@ -113,6 +115,7 @@ export function ReportsPage() {
                 Export Status CSV
               </AsyncButton>
             </div>
+            <div className="table-scroll">
             <table>
               <thead>
                 <tr><th>Status</th><th>Orders</th><th>Amount</th></tr>
@@ -127,6 +130,7 @@ export function ReportsPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         ) : null}
       </DataStateWrapper>

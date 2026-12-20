@@ -23,7 +23,7 @@ export function AuditSummaryPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Platform Summary & Audit Log</h1>
+      <div className="page-header"><h1>Platform Summary & Audit Log</h1></div>
       <DataStateWrapper loading={loading} error={error}>
         {summary ? (
           <div className="grid-cards">
@@ -36,6 +36,7 @@ export function AuditSummaryPage() {
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Recent Audit Entries</h2>
           {audit.items.length === 0 ? <p style={{ color: 'var(--muted)' }}>No audit entries recorded yet.</p> : (
+            <div className="table-scroll">
             <table>
               <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
               <tbody>
@@ -50,6 +51,7 @@ export function AuditSummaryPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       </DataStateWrapper>

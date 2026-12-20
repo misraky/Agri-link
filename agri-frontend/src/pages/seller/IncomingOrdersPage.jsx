@@ -86,10 +86,11 @@ export function IncomingOrdersPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Incoming Purchase Requests</h1>
+      <div className="page-header"><h1>Incoming Purchase Requests</h1></div>
       {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
       <DataStateWrapper loading={loading} empty={orders.length === 0} emptyMessage="No incoming orders yet." onRetry={loadOrders}>
         <div className="card">
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -121,6 +122,7 @@ export function IncomingOrdersPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </DataStateWrapper>
 

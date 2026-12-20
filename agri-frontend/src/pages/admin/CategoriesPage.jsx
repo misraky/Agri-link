@@ -71,7 +71,7 @@ export function CategoriesPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Manage Categories</h1>
+      <div className="page-header"><h1>Manage Categories</h1></div>
       {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
       <div className="card">
         <form onSubmit={createCategory} className="row-flex">
@@ -86,6 +86,7 @@ export function CategoriesPage() {
       </div>
       <DataStateWrapper loading={loading} empty={categories.length === 0}>
         <div className="card">
+          <div className="table-scroll">
           <table>
             <thead><tr><th>Name</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
@@ -106,6 +107,7 @@ export function CategoriesPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </DataStateWrapper>
     </div>

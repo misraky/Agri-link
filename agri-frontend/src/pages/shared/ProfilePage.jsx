@@ -35,7 +35,7 @@ export function ProfilePage() {
 
   return (
     <div style={{ maxWidth: 560 }}>
-      <h1 style={{ marginTop: 0 }}>My Profile</h1>
+      <div className="page-header"><h1>My Profile</h1></div>
       {error ? <div className="alert alert-error">{error}</div> : null}
       {msg ? <div className="alert alert-success">{msg}</div> : null}
       <div className="card">

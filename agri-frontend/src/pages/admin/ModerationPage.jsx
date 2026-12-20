@@ -44,12 +44,13 @@ export function ModerationPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Listing Moderation</h1>
+      <div className="page-header"><h1>Listing Moderation</h1></div>
       {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
       <DataStateWrapper loading={loading}>
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Hidden Listings Queue ({hidden.length})</h2>
           {hidden.length === 0 ? <p style={{ color: 'var(--muted)' }}>No hidden listings.</p> : (
+            <div className="table-scroll">
             <table>
               <thead><tr><th>Product</th><th>Seller</th><th>Price</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
@@ -62,10 +63,12 @@ export function ModerationPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Active Listings ({active.length})</h2>
+          <div className="table-scroll">
           <table>
             <thead><tr><th>Product</th><th>Seller</th><th>Price</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
@@ -78,6 +81,7 @@ export function ModerationPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </DataStateWrapper>
     </div>

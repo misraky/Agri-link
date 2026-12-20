@@ -367,7 +367,7 @@ describe('AgriLink React UI Components', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('link', { name: /Go to Workspace/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Sign In/i })[0]).toBeInTheDocument();
     expect(screen.queryByText('Available Listings from the Database')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'View Full Catalogue' })).not.toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();

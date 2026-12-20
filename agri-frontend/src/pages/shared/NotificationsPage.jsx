@@ -86,7 +86,7 @@ export function NotificationsPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Notifications</h1>
+      <div className="page-header"><h1>Notifications</h1></div>
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />

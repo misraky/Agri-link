@@ -116,7 +116,7 @@ export function MyOrdersPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>My Purchase Requests</h1>
+      <div className="page-header"><h1>My Purchase Requests</h1></div>
       {message ? <div className="alert alert-success">{message}</div> : null}
       <div className="card row-flex">
         <div className="form-field" style={{ width: 200, marginBottom: 0 }}>
@@ -142,6 +142,7 @@ export function MyOrdersPage() {
 
       <DataStateWrapper loading={loading} error={error} empty={orders.length === 0} emptyMessage="You have no orders yet." onRetry={() => loadOrders()}>
         <div className="card">
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -183,6 +184,7 @@ export function MyOrdersPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </DataStateWrapper>
 

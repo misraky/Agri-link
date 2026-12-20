@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/landing.css';
-import heroFarmerImg from '../../assets/hero-farmer.jpg';
 import aboutFarmerImg from '../../assets/about-farmer.jpg';
 import catCerealsImg from '../../assets/cat-cereals.jpg';
 import catVegetablesImg from '../../assets/cat-vegetables.jpg';
@@ -11,7 +10,9 @@ import catOilseedsImg from '../../assets/cat-oilseeds.jpg';
 import catOtherImg from '../../assets/cat-other.jpg';
 import { BrandMark as BrandLeafIcon } from '../../components/BrandMark';
 import { FormField } from '../../components/FormField';
+import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { homeRouteForRole } from '../../routes/ProtectedRoute';
 import { PUBLIC_CATEGORY_DEFINITIONS } from '../../utils/categoryMeta';
 import { validateEmail } from '../../utils/formatters';
@@ -184,6 +185,7 @@ const LANDING_NAV_ITEMS = [
 
 export function LandingPage() {
   const { isAuthenticated, role } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -276,7 +278,8 @@ export function LandingPage() {
   const selectedStep = WORKFLOW_STEPS.find((s) => s.num === activeStep) || WORKFLOW_STEPS[0];
 
   return (
-    <div className="landing-page">
+    <div className="landing-page" data-theme={theme}>
+      <div className="agri-bg-layer landing-bg-layer" aria-hidden="true" />
       {/* Header Navigation */}
       <header className="landing-nav-wrap">
         <div className="landing-container landing-nav">
@@ -290,19 +293,22 @@ export function LandingPage() {
 
           <span className="landing-nav-divider" aria-hidden="true" />
 
-          <button
-            type="button"
-            className="landing-mobile-toggle"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label="Toggle navigation menu"
-            aria-expanded={mobileMenuOpen}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          </button>
+          <div className="landing-mobile-controls">
+            <ThemeToggleButton />
+            <button
+              type="button"
+              className="landing-mobile-toggle"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+          </div>
 
           <nav className={`landing-nav-links${mobileMenuOpen ? ' is-open' : ''}`} aria-label="Public Navigation">
             <div className="landing-nav-center">
@@ -325,9 +331,10 @@ export function LandingPage() {
             <span className="landing-nav-divider" aria-hidden="true" />
 
             <div className="landing-nav-cta">
+              <ThemeToggleButton className="landing-theme-toggle-desktop" />
               {isAuthenticated ? (
-                <Link to={homeRouteForRole(role)} className="btn landing-btn-green btn-sm">
-                  Go to Workspace →
+                <Link to="/login" className="btn landing-btn-green btn-sm">
+                  Sign In →
                 </Link>
               ) : (
                 <>
@@ -347,29 +354,8 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* Hero Section — Sunlit Farm Panorama */}
+      {/* Hero Section — Full-Page Natural Agricultural Background */}
       <section id="home" className="landing-hero">
-        <div className="landing-hero-backdrop" aria-hidden="true">
-          <img src={heroFarmerImg} alt="" className="landing-hero-bg-img" />
-          <div className="landing-hero-green-canopy" />
-          <div className="landing-hero-mist" />
-          <svg className="landing-hero-wave" viewBox="0 0 1440 180" preserveAspectRatio="none">
-            <path d="M720 180C920 116 1150 48 1440 80V180H720Z" fill="#3B8437" fillOpacity="0.92" />
-            <path d="M900 180C1095 130 1270 84 1440 112V180H900Z" fill="#194B23" />
-          </svg>
-          <span className="landing-hero-script">Grow Together</span>
-        </div>
-
-        {/* Subtle Botanical Corner Accents */}
-        <svg className="landing-leaf-corner landing-leaf-tl" viewBox="0 0 130 100" fill="none" aria-hidden="true">
-          <path d="M0 0C42 10 74 40 80 78C44 74 14 44 0 0Z" fill="#3D8526" fillOpacity="0.88" />
-          <path d="M24 0C62 2 96 22 116 52C80 52 46 30 24 0Z" fill="#63A835" fillOpacity="0.82" />
-        </svg>
-        <svg className="landing-leaf-corner landing-leaf-bl" viewBox="0 0 130 110" fill="none" aria-hidden="true">
-          <path d="M0 110C22 68 58 40 102 40C84 80 46 106 0 110Z" fill="#4E962E" fillOpacity="0.85" />
-          <path d="M0 110C10 82 32 64 60 64C48 90 26 106 0 110Z" fill="#2A6624" fillOpacity="0.78" />
-        </svg>
-
         <div className="landing-container landing-hero-inner">
           <div className="landing-hero-copy">
             <div className="landing-hero-pill">
@@ -593,34 +579,9 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 03 / About Us Showcase — Single-Screen Home-Style Seamless Blend */}
+      {/* 03 / About Us Showcase — Frosted Glass Two-Column Layout */}
       <section id="about" className="landing-about-section">
-        <div className="landing-about-backdrop" aria-hidden="true">
-          <div className="landing-about-glow" />
-          <div className="landing-about-media">
-            <img
-              src={aboutFarmerImg}
-              alt="Smiling Ethiopian farmer using AgriLink on her phone surrounded by fresh baskets of tomatoes, carrots, citrus, cabbages, and farm fields"
-              className="landing-about-bg-img"
-            />
-          </div>
-          <div className="landing-about-green-tint" />
-          <svg className="landing-about-wave" viewBox="0 0 1440 120" preserveAspectRatio="none">
-            <path d="M0 72C260 32 560 92 880 94C1130 96 1310 56 1440 72V120H0V72Z" fill="#3B8437" fillOpacity="0.9" />
-            <path d="M0 94C320 68 640 100 960 104C1190 106 1340 80 1440 94V120H0V94Z" fill="#194B23" />
-          </svg>
-        </div>
-
-        <svg className="landing-leaf-corner landing-leaf-tl" viewBox="0 0 130 100" fill="none" aria-hidden="true">
-          <path d="M0 0C42 10 74 40 80 78C44 74 14 44 0 0Z" fill="#3D8526" fillOpacity="0.86" />
-          <path d="M24 0C62 2 96 22 116 52C80 52 46 30 24 0Z" fill="#63A835" fillOpacity="0.8" />
-        </svg>
-        <svg className="landing-leaf-corner landing-leaf-bl" viewBox="0 0 130 110" fill="none" aria-hidden="true">
-          <path d="M0 110C22 68 58 40 102 40C84 80 46 106 0 110Z" fill="#4E962E" fillOpacity="0.82" />
-          <path d="M0 110C10 82 32 64 60 64C48 90 26 106 0 110Z" fill="#2A6624" fillOpacity="0.75" />
-        </svg>
-
-        <div className="landing-container landing-about-stage">
+        <div className="landing-container landing-about-grid">
           <div className="landing-about-left">
             <div className="landing-hero-pill landing-about-pill">
               <span className="landing-hero-pill-ico" aria-hidden="true">
@@ -678,6 +639,14 @@ export function LandingPage() {
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="landing-about-media-card">
+            <img
+              src={aboutFarmerImg}
+              alt="Smiling Ethiopian farmer using AgriLink on her phone surrounded by fresh baskets of tomatoes, carrots, citrus, cabbages, and farm fields"
+              className="landing-about-bg-img"
+            />
           </div>
         </div>
       </section>

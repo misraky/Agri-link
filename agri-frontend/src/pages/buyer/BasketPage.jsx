@@ -39,7 +39,7 @@ export function BasketPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Request Basket (Grouped by Seller)</h1>
+      <div className="page-header"><h1>Request Basket (Grouped by Seller)</h1></div>
       {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
       <DataStateWrapper
         empty={groupedBySeller.length === 0}
@@ -49,6 +49,7 @@ export function BasketPage() {
         {groupedBySeller.map((group) => (
           <div key={group.sellerId} className="card">
             <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Seller: {group.sellerName}</h2>
+            <div className="table-scroll" style={{ marginBottom: 12 }}>
             <table>
               <thead>
                 <tr>
@@ -85,6 +86,7 @@ export function BasketPage() {
                 ))}
               </tbody>
             </table>
+            </div>
             <div className="form-field" style={{ marginTop: 12 }}>
               <label htmlFor={`note-${group.sellerId}`}>Note for Seller (optional)</label>
               <input
