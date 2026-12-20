@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import loginFarmerImg from '../assets/login-farmer.png';
 import loginGreenBgImg from '../assets/login-green-bg.jpg';
 import { BrandMark } from './BrandMark';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 const AUTH_PILLARS = [
   {
@@ -83,6 +84,7 @@ export function AuthShowcaseLayout({
                 <span>Grow Smart. Farm Better.</span>
               </span>
             </Link>
+            <ThemeToggleButton showLabel={false} />
           </header>
 
           <section className="auth-login-hero" aria-label="AgriLink Overview">

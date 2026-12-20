@@ -5,6 +5,7 @@ import { useBasket } from '../context/BasketContext';
 import { useNotificationPolling } from '../hooks/useNotificationPolling';
 import { BrandMark } from './BrandMark';
 import { NotificationBell } from './NotificationBell';
+import { ThemeToggleButton } from './ThemeToggleButton';
 import { UserProfileDropdown } from './UserProfileDropdown';
 
 const ROLE_LABELS = {
@@ -224,7 +225,8 @@ export function LayoutShell() {
   ].join(' ');
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-role={role ? role.toLowerCase() : undefined}>
+      <div className="agri-bg-layer" aria-hidden="true" />
       <header className="topbar">
         <div className="topbar-left">
           <button
@@ -250,6 +252,7 @@ export function LayoutShell() {
           </span>
         </div>
         <div className="topbar-actions">
+          <ThemeToggleButton showLabel={false} />
           {role === 'BUYER' ? (
             <NavLink to="/basket" className="btn btn-sm topbar-btn">
               Basket ({items.length})

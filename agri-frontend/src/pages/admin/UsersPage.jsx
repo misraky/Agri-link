@@ -45,10 +45,11 @@ export function UsersPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>User Management</h1>
+      <div className="page-header"><h1>User Management</h1></div>
       {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
       <DataStateWrapper loading={loading} empty={users.length === 0}>
         <div className="card">
+          <div className="table-scroll">
           <table>
             <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
@@ -75,6 +76,7 @@ export function UsersPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </DataStateWrapper>
     </div>

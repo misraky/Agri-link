@@ -32,7 +32,7 @@ export function SellerDashboardPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Seller Dashboard</h1>
+      <div className="page-header"><h1>Seller Dashboard</h1></div>
       <DataStateWrapper loading={loading} error={error}>
         <div className="grid-cards">
           <div className="card stat-card">

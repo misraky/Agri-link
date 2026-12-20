@@ -213,7 +213,7 @@ export function MyProductsPage() {
   return (
     <div>
       <div ref={topAnchorRef} className="products-top-anchor">
-        <h1 style={{ marginTop: 0 }}>My Agricultural Products</h1>
+        <div className="page-header"><h1>My Agricultural Products</h1></div>
         {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
         {message ? <div className="alert alert-success">{message}</div> : null}
       </div>

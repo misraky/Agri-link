@@ -43,7 +43,7 @@ export function BrowseProductsPage() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Browse Agricultural Products</h1>
+      <div className="page-header"><h1>Browse Agricultural Products</h1></div>
       <div className="card">
         <div className="row-flex">
           <div className="form-field" style={{ flex: '1 1 180px' }}>
