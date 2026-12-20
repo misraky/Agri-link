@@ -744,7 +744,7 @@ describe('AgriLink React UI Components', () => {
     await waitFor(() => expect(screen.getByText('Red Teff')).toBeInTheDocument());
   });
 
-  it('MyProductsPage hides native no-file-chosen text and shows You chose 1..5 images per product', async () => {
+  it('MyProductsPage hides native no-file-chosen text and shows clean 0/5..5/5 image count per product', async () => {
     mockMatchMedia(false);
     sessionStorage.setItem(
       'agrilink_session_v1',
@@ -814,21 +814,23 @@ describe('AgriLink React UI Components', () => {
     expect(screen.queryByText(/No file chosen/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/You chose/i)).not.toBeInTheDocument();
 
-    // Choosing 1 image updates count to 1/5 and shows singular message
+    // Choosing 1 image updates count to 1/5 and shows clean upload message without row pill
     const imgInput = screen.getByLabelText('Upload image for White Maize');
     const photo1 = new File(['png'], 'maize1.png', { type: 'image/png' });
     fireEvent.change(imgInput, { target: { files: [photo1] } });
 
     await waitFor(() => expect(screen.getByText('1/5')).toBeInTheDocument());
     expect(screen.getByText('Add Image')).toBeInTheDocument();
-    expect(document.querySelector('.products-img-chosen')).toHaveTextContent('You chose 1 image');
+    expect(document.querySelector('.products-img-chosen')).toBeNull();
+    expect(screen.getByText('Uploaded 1 image.')).toBeInTheDocument();
 
-    // Choosing 4 more images reaches 5/5 max and shows plural message
+    // Choosing 4 more images reaches 5/5 max and hides Add Image button
     const extraPhotos = [2, 3, 4, 5].map((n) => new File(['png'], `maize${n}.png`, { type: 'image/png' }));
     fireEvent.change(screen.getByLabelText('Upload image for White Maize'), { target: { files: extraPhotos } });
 
     await waitFor(() => expect(screen.getByText('5/5')).toBeInTheDocument());
-    expect(document.querySelector('.products-img-chosen')).toHaveTextContent('You chose 5 images');
+    expect(document.querySelector('.products-img-chosen')).toBeNull();
+    expect(screen.getByText('Uploaded 4 images.')).toBeInTheDocument();
     expect(screen.queryByText('Add Image')).not.toBeInTheDocument();
   });
 
@@ -1021,7 +1023,7 @@ describe('AgriLink React UI Components', () => {
 
     await waitFor(() => expect(screen.getByText('White Maize')).toBeInTheDocument());
     expect(screen.getByText('5/5')).toBeInTheDocument();
-    expect(screen.getByText('You chose 5 images')).toBeInTheDocument();
+    expect(screen.queryByText(/You chose/i)).not.toBeInTheDocument();
     // Before clicking Edit, table row stays clean with no inline Edit Image / Change / Remove chips
     expect(screen.queryByText('Edit Image')).not.toBeInTheDocument();
     expect(screen.queryByText('Product Images (5/5)')).not.toBeInTheDocument();
@@ -1049,7 +1051,7 @@ describe('AgriLink React UI Components', () => {
     await waitFor(() => expect(screen.getByText('Product image removed.')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByText('4/5')).toBeInTheDocument());
     expect(screen.getByText('Product Images (4/5)')).toBeInTheDocument();
-    expect(screen.getByText('You chose 4 images')).toBeInTheDocument();
+    expect(screen.queryByText(/You chose/i)).not.toBeInTheDocument();
     expect(screen.getByText('Add Image')).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/products/p1/images/img-2'),

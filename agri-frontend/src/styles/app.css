@@ -1422,7 +1422,7 @@ table input[type="number"] {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .products-img-file-input {
   position: absolute;
@@ -1541,18 +1541,6 @@ table input[type="number"] {
   margin: 0;
   color: var(--muted);
   font-size: 0.85rem;
-}
-.products-img-chosen {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--sage-pill);
-  border: 1px solid var(--border-strong);
-  color: var(--heading);
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 .products-top-anchor {
   scroll-margin-top: 84px;
