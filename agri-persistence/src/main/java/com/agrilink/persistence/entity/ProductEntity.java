@@ -57,6 +57,7 @@ public class ProductEntity {
     private Instant createdAt;
 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
+    @OrderBy("uploadedAt ASC")
     private List<ProductImageEntity> images = new ArrayList<>();
 
     public UUID getId() { return id; }

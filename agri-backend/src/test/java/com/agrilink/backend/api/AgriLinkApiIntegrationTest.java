@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -123,6 +124,18 @@ class AgriLinkApiIntegrationTest {
         mvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isForbidden());
 
+        // Public Our Categories catalog is aligned and active in DB for buyers & sellers
+        String categoriesJson = mvc.perform(get("/api/categories")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<String> catNames = new ArrayList<>();
+        mapper.readTree(categoriesJson).forEach(c -> catNames.add(c.get("name").asText()));
+        assertTrue(catNames.containsAll(List.of(
+                "Cereals and Grains", "Vegetables", "Fruits",
+                "Pulses and Legumes", "Oilseeds", "Other Agricultural Products"
+        )));
+
         // Admin creates category
         String catJson = mvc.perform(post("/api/admin/categories")
                         .header("Authorization", "Bearer " + adminToken)
@@ -206,6 +219,38 @@ class AgriLinkApiIntegrationTest {
         mvc.perform(get("/api/images/" + imageId).header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("image/png"));
+
+        // Unsupported type on replace keeps old image intact (415)
+        mvc.perform(multipart(HttpMethod.PUT, "/api/products/" + productId + "/images/" + imageId)
+                        .file(gifFile)
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isUnsupportedMediaType());
+        mvc.perform(get("/api/images/" + imageId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk());
+
+        // Seller replaces uploaded image with JPEG via PUT -> old image removed, new binary served
+        MockMultipartFile jpegFile = new MockMultipartFile("file", "teff-v2.jpg", "image/jpeg", new byte[]{9, 8, 7, 6});
+        String replacedResp = mvc.perform(multipart(HttpMethod.PUT, "/api/products/" + productId + "/images/" + imageId)
+                        .file(jpegFile)
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contentType").value("image/jpeg"))
+                .andReturn().getResponse().getContentAsString();
+        UUID replacedImageId = UUID.fromString(mapper.readTree(replacedResp).get("id").asText());
+        assertNotEquals(imageId, replacedImageId);
+
+        mvc.perform(get("/api/images/" + imageId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/images/" + replacedImageId).header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"))
+                .andExpect(content().bytes(new byte[]{9, 8, 7, 6}));
+
+        // Non-owner cannot replace image -> 403
+        mvc.perform(multipart(HttpMethod.PUT, "/api/products/" + productId + "/images/" + replacedImageId)
+                        .file(pngFile)
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isForbidden());
 
         // CSV all-or-nothing import failure
         String badCsv = "name,category,description,price,quantity,unit,location\n" +

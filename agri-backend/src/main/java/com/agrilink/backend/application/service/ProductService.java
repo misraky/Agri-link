@@ -118,11 +118,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse update(UUID sellerId, UUID productId, ProductRequest req) {
-        Product existing = productRepo.findById(productId)
-                .orElseThrow(() -> new NotFoundException("Product not found."));
-        if (!existing.sellerId().equals(sellerId)) {
-            throw new ForbiddenException("You can only modify your own products.");
-        }
+        Product existing = loadOwnedProduct(sellerId, productId, "You can only modify your own products.");
         Category category = categoryRepo.findById(req.categoryId())
                 .orElseThrow(() -> new NotFoundException("Category not found."));
         Product updated = new Product(
@@ -141,11 +137,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse setHidden(UUID sellerId, UUID productId, boolean hidden) {
-        Product existing = productRepo.findById(productId)
-                .orElseThrow(() -> new NotFoundException("Product not found."));
-        if (!existing.sellerId().equals(sellerId)) {
-            throw new ForbiddenException("You can only change visibility of your own products.");
-        }
+        Product existing = loadOwnedProduct(sellerId, productId, "You can only change visibility of your own products.");
         ProductStatus next = hidden ? ProductStatus.HIDDEN : ProductStatus.ACTIVE;
         Product updated = new Product(
                 existing.id(), existing.sellerId(), existing.sellerName(), existing.sellerPhone(),
@@ -160,42 +152,27 @@ public class ProductService {
 
     @Transactional
     public ProductImageDto uploadImage(UUID sellerId, UUID productId, MultipartFile file) {
-        Product product = productRepo.findById(productId)
-                .orElseThrow(() -> new NotFoundException("Product not found."));
-        if (!product.sellerId().equals(sellerId)) {
-            throw new ForbiddenException("You can only upload images to your own products.");
-        }
-        if (file == null || file.isEmpty()) {
-            throw new ValidationException("Please select an image file to upload.");
-        }
-        if (file.getSize() > MAX_IMAGE_BYTES) {
-            throw new FileTooLargeException("Product images must not exceed 5 MB.");
-        }
-        String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
-        String ext = ALLOWED_MIME_EXT.get(contentType);
-        if (ext == null) {
-            throw new UnsupportedFileTypeException("Only PNG, JPEG, and WebP images are supported.");
-        }
+        loadOwnedProduct(sellerId, productId, "You can only upload images to your own products.");
+        ValidatedImage validated = validateImageFile(file);
         if (productRepo.countImages(productId) >= MAX_IMAGES_PER_PRODUCT) {
             throw new ConflictException("IMAGE_LIMIT_EXCEEDED", "A maximum of 5 images is allowed per product.");
         }
+        return storeAndPersistImage(productId, file, validated, Instant.now());
+    }
 
-        String relativePath;
-        try (InputStream is = file.getInputStream()) {
-            relativePath = fileStorage.storeProductImage(productId, ext, is);
-        } catch (IOException ex) {
-            throw new FileStorageException("Could not read uploaded image stream.");
+    @Transactional
+    public ProductImageDto replaceImage(UUID sellerId, UUID productId, UUID imageId, MultipartFile file) {
+        loadOwnedProduct(sellerId, productId, "You can only update images on your own products.");
+        ProductImage existing = productRepo.findImageById(imageId)
+                .orElseThrow(() -> new NotFoundException("Product image not found."));
+        if (!existing.productId().equals(productId)) {
+            throw new NotFoundException("Image does not belong to this product.");
         }
-
-        try {
-            ProductImage saved = productRepo.saveImage(new ProductImage(
-                    UUID.randomUUID(), productId, relativePath, contentType, file.getSize(), Instant.now()
-            ));
-            return new ProductImageDto(saved.id(), saved.contentType(), saved.sizeBytes(), saved.uploadedAt());
-        } catch (RuntimeException ex) {
-            fileStorage.deleteQuietly(relativePath);
-            throw ex;
-        }
+        ValidatedImage validated = validateImageFile(file);
+        ProductImageDto saved = storeAndPersistImage(productId, file, validated, existing.uploadedAt());
+        productRepo.deleteImage(imageId);
+        fileStorage.deleteQuietly(existing.filePath());
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -208,11 +185,7 @@ public class ProductService {
 
     @Transactional
     public void deleteImage(UUID sellerId, UUID productId, UUID imageId) {
-        Product product = productRepo.findById(productId)
-                .orElseThrow(() -> new NotFoundException("Product not found."));
-        if (!product.sellerId().equals(sellerId)) {
-            throw new ForbiddenException("You can only remove images from your own products.");
-        }
+        loadOwnedProduct(sellerId, productId, "You can only remove images from your own products.");
         ProductImage img = productRepo.findImageById(imageId)
                 .orElseThrow(() -> new NotFoundException("Product image not found."));
         if (!img.productId().equals(productId)) {
@@ -221,6 +194,52 @@ public class ProductService {
         productRepo.deleteImage(imageId);
         fileStorage.deleteQuietly(img.filePath());
     }
+
+    private Product loadOwnedProduct(UUID sellerId, UUID productId, String forbiddenMessage) {
+        Product product = productRepo.findById(productId)
+                .orElseThrow(() -> new NotFoundException("Product not found."));
+        if (!product.sellerId().equals(sellerId)) {
+            throw new ForbiddenException(forbiddenMessage);
+        }
+        return product;
+    }
+
+    private ValidatedImage validateImageFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new ValidationException("Please select an image file to upload.");
+        }
+        if (file.getSize() > MAX_IMAGE_BYTES) {
+            throw new FileTooLargeException("Product images must not exceed 5 MB.");
+        }
+        String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
+        String ext = ALLOWED_MIME_EXT.get(contentType);
+        if (ext == null) {
+            throw new UnsupportedFileTypeException("Only PNG, JPEG, and WebP images are supported.");
+        }
+        return new ValidatedImage(contentType, ext);
+    }
+
+    private ProductImageDto storeAndPersistImage(UUID productId, MultipartFile file,
+                                                  ValidatedImage validated, Instant slotTimestamp) {
+        String relativePath;
+        try (InputStream is = file.getInputStream()) {
+            relativePath = fileStorage.storeProductImage(productId, validated.ext(), is);
+        } catch (IOException ex) {
+            throw new FileStorageException("Could not read uploaded image stream.");
+        }
+
+        try {
+            ProductImage saved = productRepo.saveImage(new ProductImage(
+                    UUID.randomUUID(), productId, relativePath, validated.contentType(), file.getSize(), slotTimestamp
+            ));
+            return new ProductImageDto(saved.id(), saved.contentType(), saved.sizeBytes(), saved.uploadedAt());
+        } catch (RuntimeException ex) {
+            fileStorage.deleteQuietly(relativePath);
+            throw ex;
+        }
+    }
+
+    private record ValidatedImage(String contentType, String ext) {}
 
     /**
      * All-or-nothing CSV import using BufferedReader with line-level validation feedback.
@@ -238,6 +257,9 @@ public class ProductService {
         for (Category c : categories) {
             catByName.put(c.name().toLowerCase(), c);
         }
+        registerLegacyCategoryAlias(catByName, "cereals & grains", "cereals and grains");
+        registerLegacyCategoryAlias(catByName, "pulses & legumes", "pulses and legumes");
+        registerLegacyCategoryAlias(catByName, "honey & dairy", "other agricultural products");
 
         List<Product> toSave = new ArrayList<>();
         List<CsvImportError> errors = new ArrayList<>();
@@ -342,6 +364,12 @@ public class ProductService {
         }
         productRepo.saveAll(toSave);
         return new CsvImportResult(toSave.size(), List.of());
+    }
+
+    private void registerLegacyCategoryAlias(Map<String, Category> catByName, String aliasKey, String canonicalKey) {
+        if (!catByName.containsKey(aliasKey) && catByName.containsKey(canonicalKey)) {
+            catByName.put(aliasKey, catByName.get(canonicalKey));
+        }
     }
 
     private List<String> parseCsvLine(String line) {

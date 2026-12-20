@@ -99,6 +99,15 @@ public class ProductController {
     }
 
     @PreAuthorize("hasRole('SELLER')")
+    @PutMapping(value = "/api/products/{productId}/images/{imageId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ProductImageDto replaceImage(@AuthenticationPrincipal UserPrincipal principal,
+                                        @PathVariable UUID productId,
+                                        @PathVariable UUID imageId,
+                                        @RequestParam("file") MultipartFile file) {
+        return productService.replaceImage(principal.id(), productId, imageId, file);
+    }
+
+    @PreAuthorize("hasRole('SELLER')")
     @DeleteMapping("/api/products/{productId}/images/{imageId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteImage(@AuthenticationPrincipal UserPrincipal principal,

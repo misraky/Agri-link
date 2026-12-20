@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { productApi } from '../../api/productApi';
+import { CategorySelect } from '../../components/CategorySelect';
 import { DataStateWrapper } from '../../components/DataStateWrapper';
 import { ProductCard } from '../../components/ProductCard';
 import { useAuth } from '../../context/AuthContext';
+import { sortCategoriesForDisplay } from '../../utils/categoryMeta';
 
 export function BrowseProductsPage() {
   const { token } = useAuth();
@@ -15,7 +17,10 @@ export function BrowseProductsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    productApi.listCategories(token).then(setCategories).catch(() => {});
+    productApi
+      .listCategories(token)
+      .then((cats) => setCategories(sortCategoriesForDisplay(cats)))
+      .catch(() => {});
   }, [token]);
 
   const loadProducts = useCallback(async (signal) => {
@@ -51,13 +56,16 @@ export function BrowseProductsPage() {
             <input id="search-kw" placeholder="e.g. Teff, Maize..." value={filters.keyword}
               onChange={(e) => setFilters((f) => ({ ...f, keyword: e.target.value, page: 0 }))} />
           </div>
-          <div className="form-field" style={{ flex: '1 1 160px' }}>
+          <div className="form-field" style={{ flex: '1 1 215px' }}>
             <label htmlFor="search-cat">Category</label>
-            <select id="search-cat" value={filters.categoryId}
-              onChange={(e) => setFilters((f) => ({ ...f, categoryId: e.target.value, page: 0 }))}>
-              <option value="">All Categories</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <CategorySelect
+              id="search-cat"
+              value={filters.categoryId}
+              categories={categories}
+              includeAllOption
+              allLabel="All Categories"
+              onChange={(nextCategoryId) => setFilters((f) => ({ ...f, categoryId: nextCategoryId, page: 0 }))}
+            />
           </div>
           <div className="form-field" style={{ width: 110 }}>
             <label htmlFor="search-min">Min Price</label>

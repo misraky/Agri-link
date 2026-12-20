@@ -21,6 +21,11 @@ export const productApi = {
     fd.append('file', file);
     return apiRequest(`/api/products/${productId}/images`, { method: 'POST', token, body: fd });
   },
+  replaceImage: (token, productId, imageId, file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiRequest(`/api/products/${productId}/images/${imageId}`, { method: 'PUT', token, body: fd });
+  },
   deleteImage: (token, productId, imageId) =>
     apiRequest(`/api/products/${productId}/images/${imageId}`, { method: 'DELETE', token }),
   fetchImageBlob: (token, imageId, signal) => apiFetchBlob(`/api/images/${imageId}`, { token, signal }),
