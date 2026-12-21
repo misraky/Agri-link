@@ -1,5 +1,9 @@
 import { apiRequest, apiFetchBlob } from './httpClient';
 
+export const contactApi = {
+  submit: (data, signal) => apiRequest('/api/contact', { method: 'POST', body: data, signal }),
+};
+
 export const notificationApi = {
   list: (token, unreadOnly = false, signal) =>
     apiRequest(`/api/notifications?unreadOnly=${unreadOnly}`, { token, signal }),

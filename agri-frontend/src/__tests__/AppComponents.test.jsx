@@ -12,6 +12,7 @@ import { RegisterPage } from '../pages/auth/RegisterPage';
 import { BrowseProductsPage } from '../pages/buyer/BrowseProductsPage';
 import { MyOrdersPage } from '../pages/buyer/MyOrdersPage';
 import { ProductDetailPage } from '../pages/buyer/ProductDetailPage';
+import { ContactUsPage } from '../pages/public/ContactUsPage';
 import { IncomingOrdersPage } from '../pages/seller/IncomingOrdersPage';
 import { NotificationsPage } from '../pages/shared/NotificationsPage';
 import { AppRoutes } from '../routes/AppRoutes';
@@ -256,8 +257,27 @@ describe('AgriLink React UI Components', () => {
     expect(screen.queryByText('Products Content')).not.toBeInTheDocument();
   });
 
-  it('LandingPage renders publicly at / without sidebar/profile dropdown and links to login/register', () => {
+  it('LandingPage renders publicly at / without sidebar/profile dropdown and links to login/register', async () => {
     mockMatchMedia(false);
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      if (String(url).includes('/api/contact') && init?.method === 'POST') {
+        const body = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            id: 'c-1',
+            fullName: body.fullName,
+            email: body.email,
+            subject: body.subject,
+            message: body.message,
+            createdAt: '2026-12-21T10:00:00Z',
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
     render(
       <MemoryRouter initialEntries={['/']}>
         <AuthProvider>
@@ -277,7 +297,7 @@ describe('AgriLink React UI Components', () => {
     expect(screen.queryByRole('navigation', { name: 'Role Navigation' })).not.toBeInTheDocument();
     expect(screen.queryByText('Sign Out')).not.toBeInTheDocument();
 
-    // Navbar tracks active section underline and removes static Home pill
+    // Navbar links to public pages and tracks active Home underline
     const publicNav = screen.getByRole('navigation', { name: 'Public Navigation' });
     const homeNav = within(publicNav).getByRole('link', { name: 'Home' });
     const productsNav = within(publicNav).getByRole('link', { name: 'Products' });
@@ -288,15 +308,8 @@ describe('AgriLink React UI Components', () => {
     expect(homeNav).toHaveAttribute('aria-current', 'page');
     expect(productsNav).toHaveAttribute('href', '/marketplace');
     expect(aboutNav).toHaveAttribute('href', '/about');
+    expect(contactNav).toHaveAttribute('href', '/contact');
     expect(productsNav.querySelector('svg')).toBeNull();
-
-    fireEvent.click(contactNav);
-    expect(contactNav).toHaveClass('is-active');
-    expect(homeNav).not.toHaveClass('is-active');
-
-    fireEvent.click(homeNav);
-    expect(homeNav).toHaveClass('is-active');
-    expect(contactNav).not.toHaveClass('is-active');
 
     // Categories, interactive spotlight, How It Works simulator, redesigned About Us, Contact
     expect(screen.getByRole('heading', { level: 3, name: 'Cereals and Grains' })).toBeInTheDocument();
@@ -327,7 +340,7 @@ describe('AgriLink React UI Components', () => {
     fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Wholesale inquiry' } });
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Interested in ordering white teff.' } });
     fireEvent.click(screen.getByRole('button', { name: /Send Message/i }));
-    expect(screen.getByRole('status')).toHaveTextContent('Thank you, Abebe.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Thank you, Abebe.');
 
     // Sign In link navigates to existing login page
     fireEvent.click(screen.getAllByRole('link', { name: 'Sign In' })[0]);
@@ -1588,5 +1601,159 @@ describe('AgriLink React UI Components', () => {
     const exploreLinks = screen.getAllByRole('link', { name: /Explore Products/i });
     fireEvent.click(exploreLinks[0]);
     expect(await screen.findByRole('heading', { level: 1, name: 'Explore Agricultural Products' })).toBeInTheDocument();
+  });
+
+  it('ContactUsPage integrates public nav/footer, validates fields, submits to /api/contact with duplicate guard, handles failures, expands FAQ, and connects Explore Products', async () => {
+    mockMatchMedia(false);
+
+    let resolvePendingRequest;
+    let shouldFailNext = false;
+
+    global.fetch = vi.fn().mockImplementation(async (url, init = {}) => {
+      const target = String(url);
+      if (target.includes('/api/contact') && init.method === 'POST') {
+        if (shouldFailNext) {
+          return {
+            ok: false,
+            status: 500,
+            json: async () => ({ code: 'INTERNAL_ERROR', message: 'Unable to store contact message right now.' }),
+          };
+        }
+        const body = JSON.parse(init.body);
+        return new Promise((resolve) => {
+          resolvePendingRequest = () =>
+            resolve({
+              ok: true,
+              status: 201,
+              json: async () => ({
+                id: 'msg-101',
+                fullName: body.fullName,
+                email: body.email,
+                subject: body.subject,
+                message: body.message,
+                createdAt: '2026-12-21T10:30:00Z',
+              }),
+            });
+        });
+      }
+      if (target.includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (target.includes('/api/products')) {
+        return { ok: true, status: 200, json: async () => ({ items: [], page: 0, size: 12, totalElements: 0, totalPages: 0 }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const publicNav = screen.getByRole('navigation', { name: 'Public Navigation' });
+    fireEvent.click(within(publicNav).getByRole('link', { name: 'Contact Us' }));
+
+    // Hero, Contact Information, Form, FAQ, and CTA headings
+    expect(screen.getByRole('heading', { level: 1, name: 'Get in Touch with AgriLink' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Contact Information' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Send Us a Message' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Frequently Asked Questions' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: "Let's Grow Together with AgriLink" })).toBeInTheDocument();
+
+    // Active nav state
+    const activeContactNav = within(screen.getByRole('navigation', { name: 'Public Navigation' })).getByRole('link', { name: 'Contact Us' });
+    expect(activeContactNav).toHaveClass('is-active');
+    expect(activeContactNav).toHaveAttribute('aria-current', 'page');
+
+    // Placeholder state when official email/phone are not configured (no fake mailto/tel links)
+    expect(screen.getByText('Official support email is not yet configured.')).toBeInTheDocument();
+    expect(screen.getByText('Official support phone number is not yet configured.')).toBeInTheDocument();
+    expect(screen.getByText('Injibara & Awi Zone Agricultural Producers')).toBeInTheDocument();
+    expect(screen.getByText('Mon – Sat · EAT (Africa/Addis_Ababa)')).toBeInTheDocument();
+
+    // Required field & email validation prevents submission
+    fireEvent.click(screen.getByRole('button', { name: 'Send Message' }));
+    expect(screen.getByText('Full name is required.')).toBeInTheDocument();
+    expect(screen.getByText('Email address is required.')).toBeInTheDocument();
+    expect(screen.getByText('Subject is required.')).toBeInTheDocument();
+    expect(screen.getByText('Message is required.')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Tigist Alemu' } });
+    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'not-an-email' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Order Support' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'I need help checking my order.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Message' }));
+    expect(screen.getByText('Please enter a valid email address.')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    // Fix email and submit -> loading state disables button and prevents duplicate submission
+    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'tigist@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Message' }));
+
+    const sendingBtn = screen.getByRole('button', { name: 'Sending Message...' });
+    expect(sendingBtn).toBeDisabled();
+    fireEvent.click(sendingBtn);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+
+    // Resolve backend request -> displays success message and resets form
+    await act(async () => {
+      resolvePendingRequest();
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Thank you, Tigist Alemu.');
+    expect(screen.getByLabelText('Full Name')).toHaveValue('');
+
+    // Failed submission displays error alert and never displays success
+    shouldFailNext = true;
+    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Abebe Kebede' } });
+    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'abebe@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Seller Onboarding' }));
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Interested in listing red onions.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Message' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to store contact message right now.');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    // FAQ accordion expand/collapse
+    const q1 = screen.getByRole('button', { name: 'What is AgriLink?' });
+    const q3 = screen.getByRole('button', { name: 'How can I become a seller?' });
+    expect(q1).toHaveAttribute('aria-expanded', 'true');
+    expect(q3).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(q3);
+    expect(q3).toHaveAttribute('aria-expanded', 'true');
+    expect(q1).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(q3);
+    expect(q3).toHaveAttribute('aria-expanded', 'false');
+
+    // Bottom Explore Products CTA navigates to /marketplace
+    const ctaSection = screen.getByRole('heading', { level: 2, name: "Let's Grow Together with AgriLink" }).closest('section');
+    fireEvent.click(within(ctaSection).getByRole('link', { name: /Explore Products/i }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Explore Agricultural Products' })).toBeInTheDocument();
+    unmount();
+
+    // Clickable mailto & tel links render when contactInfo is configured
+    render(
+      <MemoryRouter initialEntries={['/contact']}>
+        <AuthProvider>
+          <BasketProvider>
+            <ContactUsPage
+              contactInfo={{
+                email: 'support@agrilink.org',
+                phone: '+251 911 223344',
+                location: 'Injibara, Ethiopia',
+                hours: 'Mon - Fri 08:00 - 17:00',
+              }}
+            />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('link', { name: 'support@agrilink.org' })).toHaveAttribute('href', 'mailto:support@agrilink.org');
+    expect(screen.getByRole('link', { name: '+251 911 223344' })).toHaveAttribute('href', 'tel:+251911223344');
   });
 });
