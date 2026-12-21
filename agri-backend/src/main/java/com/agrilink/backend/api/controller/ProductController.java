@@ -43,7 +43,7 @@ public class ProductController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
         ProductStatus effectiveStatus = ProductStatus.ACTIVE;
-        if (status != null && (principal.role() == Role.ADMIN
+        if (status != null && principal != null && (principal.role() == Role.ADMIN
                 || (principal.role() == Role.SELLER && principal.id().equals(sellerId)))) {
             effectiveStatus = status;
         }
@@ -52,8 +52,8 @@ public class ProductController {
     }
 
     @GetMapping("/api/products/{id}")
-    public ProductResponse getById(@PathVariable UUID id) {
-        return productService.getById(id);
+    public ProductResponse getById(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
+        return productService.getById(id, principal);
     }
 
     @PreAuthorize("hasRole('SELLER')")
@@ -117,8 +117,8 @@ public class ProductController {
     }
 
     @GetMapping("/api/images/{imageId}")
-    public ResponseEntity<byte[]> loadImage(@PathVariable UUID imageId) {
-        var bin = productService.loadImage(imageId);
+    public ResponseEntity<byte[]> loadImage(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID imageId) {
+        var bin = productService.loadImage(imageId, principal);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "private, max-age=300")
                 .contentType(MediaType.parseMediaType(bin.contentType()))

@@ -1,10 +1,13 @@
 package com.agrilink.backend.application.service;
 
 import com.agrilink.backend.api.mapper.DtoMapper;
+import com.agrilink.backend.infrastructure.UserPrincipal;
 import com.agrilink.common.dto.PageResponse;
 import com.agrilink.common.dto.ProductDtos.*;
 import com.agrilink.common.enums.ProductStatus;
+import com.agrilink.common.enums.Role;
 import com.agrilink.common.enums.Unit;
+import com.agrilink.common.enums.UserStatus;
 import com.agrilink.domain.exception.*;
 import com.agrilink.domain.model.Category;
 import com.agrilink.domain.model.Product;
@@ -70,8 +73,16 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public ProductResponse getById(UUID productId) {
+        return getById(productId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getById(UUID productId, UserPrincipal principal) {
         Product p = productRepo.findById(productId)
                 .orElseThrow(() -> new NotFoundException("Product not found."));
+        if (!canViewProduct(p, principal)) {
+            throw new NotFoundException("Product not found.");
+        }
         return DtoMapper.toProductResponse(p);
     }
 
@@ -177,10 +188,33 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public ImageBinary loadImage(UUID imageId) {
+        return loadImage(imageId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public ImageBinary loadImage(UUID imageId, UserPrincipal principal) {
         ProductImage img = productRepo.findImageById(imageId)
                 .orElseThrow(() -> new NotFoundException("Product image not found."));
+        Product product = productRepo.findById(img.productId())
+                .orElseThrow(() -> new NotFoundException("Product image not found."));
+        if (!canViewProduct(product, principal)) {
+            throw new NotFoundException("Product image not found.");
+        }
         byte[] bytes = fileStorage.loadProductImage(img.filePath());
         return new ImageBinary(img.contentType(), bytes);
+    }
+
+    private boolean canViewProduct(Product p, UserPrincipal principal) {
+        if (principal != null && (principal.role() == Role.ADMIN
+                || (principal.role() == Role.SELLER && principal.id().equals(p.sellerId())))) {
+            return true;
+        }
+        if (p.status() != ProductStatus.ACTIVE) {
+            return false;
+        }
+        boolean categoryActive = categoryRepo.findById(p.categoryId()).map(Category::active).orElse(false);
+        boolean sellerActive = userRepo.findById(p.sellerId()).map(u -> u.status() == UserStatus.ACTIVE).orElse(false);
+        return categoryActive && sellerActive;
     }
 
     @Transactional
