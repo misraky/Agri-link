@@ -5,6 +5,7 @@ import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { LandingPage } from '../pages/public/LandingPage';
 import { AboutUsPage } from '../pages/public/AboutUsPage';
+import { ContactUsPage } from '../pages/public/ContactUsPage';
 import { HowItWorksPage } from '../pages/public/HowItWorksPage';
 import { PublicProductsPage } from '../pages/public/PublicProductsPage';
 import { PublicProductDetailPage } from '../pages/public/PublicProductDetailPage';
@@ -30,6 +31,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/about" element={<AboutUsPage />} />
+      <Route path="/contact" element={<ContactUsPage />} />
       <Route path="/how-it-works" element={<HowItWorksPage />} />
       <Route path="/marketplace" element={<PublicProductsPage />} />
       <Route path="/marketplace/:id" element={<PublicProductDetailPage />} />

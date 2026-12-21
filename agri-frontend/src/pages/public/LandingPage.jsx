@@ -8,6 +8,8 @@ import catFruitsImg from '../../assets/cat-fruits.jpg';
 import catPulsesImg from '../../assets/cat-pulses.jpg';
 import catOilseedsImg from '../../assets/cat-oilseeds.jpg';
 import catOtherImg from '../../assets/cat-other.jpg';
+import { contactApi } from '../../api/otherApis';
+import { AsyncButton } from '../../components/AsyncButton';
 import { BrandMark as BrandLeafIcon } from '../../components/BrandMark';
 import { FormField } from '../../components/FormField';
 import { ThemeToggleButton } from '../../components/ThemeToggleButton';
@@ -198,7 +200,10 @@ export function LandingPage() {
 
   const [contact, setContact] = useState({ name: '', email: '', subject: '', message: '' });
   const [contactErrors, setContactErrors] = useState({});
+  const [contactSubmitting, setContactSubmitting] = useState(false);
   const [contactSent, setContactSent] = useState('');
+  const [contactError, setContactError] = useState('');
+  const contactSubmittingRef = useRef(false);
 
   const handleNavSelect = (sectionId) => {
     clickScrollLockRef.current = Date.now() + 950;
@@ -247,8 +252,9 @@ export function LandingPage() {
     };
   }, []);
 
-  const handleContactSubmit = (e) => {
+  const handleContactSubmit = async (e) => {
     e.preventDefault();
+    if (contactSubmittingRef.current || contactSubmitting) return;
     const errs = {};
     if (contact.name.trim().length < 2) errs.name = 'Please enter your name.';
     if (!validateEmail(contact.email)) errs.email = 'Please enter a valid email address.';
@@ -256,12 +262,28 @@ export function LandingPage() {
     if (contact.message.trim().length < 10) errs.message = 'Message must be at least 10 characters.';
     setContactErrors(errs);
     setContactSent('');
+    setContactError('');
     if (Object.keys(errs).length > 0) return;
 
-    setContactSent(
-      `Thank you, ${contact.name.trim()}. Your message ("${contact.subject.trim()}") has been recorded for review; sign in to interact directly with sellers or administrators.`
-    );
-    setContact({ name: '', email: '', subject: '', message: '' });
+    contactSubmittingRef.current = true;
+    setContactSubmitting(true);
+    try {
+      const response = await contactApi.submit({
+        fullName: contact.name.trim(),
+        email: contact.email.trim(),
+        subject: contact.subject.trim(),
+        message: contact.message.trim(),
+      });
+      setContactSent(
+        `Thank you, ${response?.fullName || contact.name.trim()}. Your message ("${response?.subject || contact.subject.trim()}") has been received by the AgriLink team.`
+      );
+      setContact({ name: '', email: '', subject: '', message: '' });
+    } catch (err) {
+      setContactError(err?.message || 'Unable to send your message right now. Please try again.');
+    } finally {
+      contactSubmittingRef.current = false;
+      setContactSubmitting(false);
+    }
   };
 
   const selectedCat = CATEGORIES.find((c) => c.name === activeCategory) || CATEGORIES[0];
@@ -330,6 +352,17 @@ export function LandingPage() {
                     <Link
                       key={item.id}
                       to="/about"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                }
+                if (item.id === 'contact') {
+                  return (
+                    <Link
+                      key={item.id}
+                      to="/contact"
                       onClick={() => setMobileMenuOpen(false)}
                     >
                       <span>{item.label}</span>
@@ -724,6 +757,7 @@ export function LandingPage() {
                 <span>All fields are validated before submission.</span>
               </div>
               {contactSent ? <div className="alert alert-success" role="status">{contactSent}</div> : null}
+              {contactError ? <div className="alert alert-error" role="alert">{contactError}</div> : null}
               <form onSubmit={handleContactSubmit} noValidate>
                 <div className="landing-form-row">
                   <FormField id="contact-name" label="Name" error={contactErrors.name}>
@@ -761,9 +795,14 @@ export function LandingPage() {
                     placeholder="Write your question, product inquiry, or onboarding details..."
                   />
                 </FormField>
-                <button type="submit" className="btn landing-btn-green landing-submit-btn">
+                <AsyncButton
+                  type="submit"
+                  loading={contactSubmitting}
+                  loadingText="Sending Message..."
+                  className="btn landing-btn-green landing-submit-btn"
+                >
                   Send Message →
-                </button>
+                </AsyncButton>
               </form>
             </div>
           </div>
@@ -794,7 +833,7 @@ export function LandingPage() {
               <li><Link to="/about">About Us</Link></li>
               <li><a href="#products" onClick={() => handleNavSelect('products')}>Categories</a></li>
               <li><Link to="/how-it-works">How It Works</Link></li>
-              <li><a href="#contact" onClick={() => handleNavSelect('contact')}>Contact Us</a></li>
+              <li><Link to="/contact">Contact Us</Link></li>
               <li><Link to="/login">Sign In</Link></li>
               <li><Link to="/register">Register</Link></li>
             </ul>

@@ -4,6 +4,7 @@ import com.agrilink.backend.application.service.OrderService;
 import com.agrilink.common.dto.AuthDtos.LoginRequest;
 import com.agrilink.common.dto.AuthDtos.RegisterRequest;
 import com.agrilink.common.dto.CategoryDtos.CategoryRequest;
+import com.agrilink.common.dto.ContactDtos.ContactMessageRequest;
 import com.agrilink.common.dto.OrderDtos.OrderItemRequest;
 import com.agrilink.common.dto.OrderDtos.PlaceOrderRequest;
 import com.agrilink.common.dto.OrderDtos.TransitionOrderRequest;
@@ -549,6 +550,58 @@ class AgriLinkApiIntegrationTest {
         assertEquals(50, conflicts.get(), "Remaining 50 concurrent orders must conflict");
         Product reloaded = productRepo.findById(prod.id()).orElseThrow();
         assertEquals(0, reloaded.quantity().compareTo(BigDecimal.ZERO), "Final stock must be exactly zero");
+    }
+
+    @Test
+    void contactEndpointValidatesPersistsAndPreventsDuplicates() throws Exception {
+        // Invalid payload -> 400 validation error
+        mvc.perform(post("/api/contact")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new ContactMessageRequest(
+                                "", "invalid-email", "Hi", "short", null
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        // Whitespace-padded short payload -> 400 validation error
+        mvc.perform(post("/api/contact")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new ContactMessageRequest(
+                                "  A  ", "visitor@agrilink.local", "  Hi  ", "   short   ", null
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        // Valid public submission -> 201 Created
+        String token = "contact-token-" + UUID.randomUUID();
+        mvc.perform(post("/api/contact")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new ContactMessageRequest(
+                                "  Abebe Kebede  ",
+                                "abebe@example.com",
+                                "Seller Onboarding",
+                                "Hello AgriLink team, I want to list highland teff.",
+                                token
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNotEmpty())
+                .andExpect(jsonPath("$.fullName").value("Abebe Kebede"))
+                .andExpect(jsonPath("$.email").value("abebe@example.com"))
+                .andExpect(jsonPath("$.subject").value("Seller Onboarding"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
+
+        // Duplicate submission token -> 409 Conflict
+        mvc.perform(post("/api/contact")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new ContactMessageRequest(
+                                "Abebe Kebede",
+                                "abebe@example.com",
+                                "Seller Onboarding",
+                                "Hello AgriLink team, I want to list highland teff.",
+                                token
+                        ))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_SUBMISSION"));
     }
 
     private String login(String email, String password) throws Exception {
