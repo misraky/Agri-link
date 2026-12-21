@@ -4,6 +4,7 @@ import com.agrilink.common.dto.AdminDtos.AuditEntryResponse;
 import com.agrilink.common.dto.AuthDtos.SellerProfileDto;
 import com.agrilink.common.dto.AuthDtos.UserProfileResponse;
 import com.agrilink.common.dto.CategoryDtos.CategoryResponse;
+import com.agrilink.common.dto.ContactDtos.ContactMessageResponse;
 import com.agrilink.common.dto.NotificationDtos.NotificationResponse;
 import com.agrilink.common.dto.OrderDtos.OrderItemResponse;
 import com.agrilink.common.dto.OrderDtos.OrderResponse;
@@ -67,6 +68,12 @@ public final class DtoMapper {
     public static AuditEntryResponse toAuditResponse(AuditEntry a) {
         return new AuditEntryResponse(
                 a.id(), a.actorId(), a.actorEmail(), a.action(), a.entityType(), a.entityId(), a.details(), a.createdAt()
+        );
+    }
+
+    public static ContactMessageResponse toContactMessageResponse(ContactMessage m) {
+        return new ContactMessageResponse(
+                m.id(), m.fullName(), m.email(), m.subject(), m.message(), m.createdAt()
         );
     }
 }
