@@ -286,18 +286,12 @@ describe('AgriLink React UI Components', () => {
     expect(homeNav).toHaveClass('is-active');
     expect(homeNav).not.toHaveClass('is-home-pill');
     expect(homeNav).toHaveAttribute('aria-current', 'page');
-    expect(productsNav).not.toHaveClass('is-active');
+    expect(productsNav).toHaveAttribute('href', '/marketplace');
     expect(productsNav.querySelector('svg')).toBeNull();
-
-    fireEvent.click(productsNav);
-    expect(productsNav).toHaveClass('is-active');
-    expect(productsNav).toHaveAttribute('aria-current', 'page');
-    expect(homeNav).not.toHaveClass('is-active');
-    expect(homeNav).not.toHaveAttribute('aria-current');
 
     fireEvent.click(aboutNav);
     expect(aboutNav).toHaveClass('is-active');
-    expect(productsNav).not.toHaveClass('is-active');
+    expect(homeNav).not.toHaveClass('is-active');
 
     fireEvent.click(contactNav);
     expect(contactNav).toHaveClass('is-active');
@@ -325,10 +319,6 @@ describe('AgriLink React UI Components', () => {
     expect(screen.getByText('A Stronger Farming Community')).toBeInTheDocument();
     expect(screen.queryByText('Key Platform Benefits')).not.toBeInTheDocument();
 
-    // Unauthenticated Explore Products prompts to sign in
-    fireEvent.click(screen.getByRole('button', { name: /Explore Products/i }));
-    expect(screen.getByText('Sign in required to browse live seller listings')).toBeInTheDocument();
-
     // Contact topic chip prefill, validation & submission
     fireEvent.click(screen.getByRole('button', { name: 'Seller Onboarding' }));
     expect(screen.getByLabelText('Subject')).toHaveValue('Seller Onboarding');
@@ -344,6 +334,32 @@ describe('AgriLink React UI Components', () => {
     // Sign In link navigates to existing login page
     fireEvent.click(screen.getAllByRole('link', { name: 'Sign In' })[0]);
     expect(screen.getByRole('heading', { name: 'AgriLink Sign In' })).toBeInTheDocument();
+  });
+
+  it('LandingPage Explore Products and navbar Products link navigate to the Public Products Page (/marketplace)', async () => {
+    mockMatchMedia(false);
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      if (String(url).includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (String(url).includes('/api/products')) {
+        return { ok: true, status: 200, json: async () => ({ items: [], page: 0, size: 12, totalElements: 0, totalPages: 0 }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: /Explore Products/i }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Explore Agricultural Products' })).toBeInTheDocument();
   });
 
   it('LandingPage hides database product listings section even when an authenticated user returns to /', () => {
@@ -1268,5 +1284,180 @@ describe('AgriLink React UI Components', () => {
       URL.createObjectURL = originalCreateObjectUrl;
       URL.revokeObjectURL = originalRevokeObjectUrl;
     }
+  });
+
+  it('PublicProductsPage loads live DB categories & seller products, filters/searches/resets, and refreshes', async () => {
+    mockMatchMedia(false);
+    const categories = [
+      { id: 'cat-cereals', name: 'Cereals and Grains', description: 'Highland grains', active: true },
+      { id: 'cat-veg', name: 'Vegetables', description: 'Fresh farm vegetables', active: true },
+      { id: 'cat-fruits', name: 'Fruits', description: 'Seasonal orchard fruits', active: true },
+    ];
+    let productsDb = [
+      {
+        id: 'pub-p1',
+        name: 'White Magna Teff',
+        description: 'Cleaned highland teff from Injibara.',
+        price: 9800,
+        quantity: 45,
+        unit: 'QUINTAL',
+        location: 'Injibara',
+        status: 'ACTIVE',
+        categoryId: 'cat-cereals',
+        categoryName: 'Cereals and Grains',
+        seller: { id: 's1', fullName: 'Abebe Kebede', businessName: 'Awi Highland Agro Produce', phone: '+251911223344', location: 'Injibara' },
+        images: [{ id: 'img-101' }],
+        createdAt: '2026-12-20T10:00:00Z',
+      },
+      {
+        id: 'pub-p2',
+        name: 'Red Shallot Onions',
+        description: 'Cured red onions.',
+        price: 85,
+        quantity: 320,
+        unit: 'KG',
+        location: 'Chagni',
+        status: 'ACTIVE',
+        categoryId: 'cat-veg',
+        categoryName: 'Vegetables',
+        seller: { id: 's1', fullName: 'Abebe Kebede', businessName: 'Awi Highland Agro Produce', phone: '+251911223344', location: 'Injibara' },
+        images: [],
+        createdAt: '2026-12-20T11:00:00Z',
+      },
+    ];
+
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => categories };
+      }
+      if (target.includes('/api/products')) {
+        const parsed = new URL(target, 'http://localhost');
+        const kw = (parsed.searchParams.get('keyword') || '').trim().toLowerCase();
+        const catId = parsed.searchParams.get('categoryId') || '';
+        const filtered = productsDb.filter((p) => {
+          const matchesCat = !catId || p.categoryId === catId;
+          const matchesKw = !kw || p.name.toLowerCase().includes(kw) || (p.description || '').toLowerCase().includes(kw);
+          return matchesCat && matchesKw;
+        });
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ items: filtered, page: 0, size: 12, totalElements: filtered.length, totalPages: 1 }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/marketplace']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Explore Agricultural Products' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Discover fresh agricultural products from sellers and suppliers on AgriLink. Browse categories and find the products you need.')
+    ).toBeInTheDocument();
+
+    // Real seller-uploaded products & DB categories render
+    expect(await screen.findByRole('heading', { level: 3, name: 'White Magna Teff' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Red Shallot Onions' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'White Magna Teff' })).toHaveAttribute('src', '/api/images/img-101');
+    expect(screen.getByLabelText('No product image available')).toBeInTheDocument();
+
+    // Filter by category Vegetables
+    fireEvent.click(screen.getByRole('tab', { name: 'Vegetables' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'White Magna Teff' })).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { level: 3, name: 'Red Shallot Onions' })).toBeInTheDocument();
+
+    // Empty category state
+    fireEvent.click(screen.getByRole('tab', { name: 'Fruits' }));
+    expect(await screen.findByText('No products are currently available in Fruits.')).toBeInTheDocument();
+
+    // Back to All Products
+    fireEvent.click(screen.getByRole('tab', { name: 'All Products' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'White Magna Teff' })).toBeInTheDocument();
+
+    // Search by keyword + Reset Filters
+    fireEvent.change(screen.getByLabelText('Search products by name or keyword'), { target: { value: 'Onion' } });
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'White Magna Teff' })).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { level: 3, name: 'Red Shallot Onions' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Filters' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'White Magna Teff' })).toBeInTheDocument();
+
+    // Newly uploaded seller product appears on refresh
+    productsDb = [
+      ...productsDb,
+      {
+        id: 'pub-p3',
+        name: 'Awi Forest Honey',
+        description: 'Pure forest white honey.',
+        price: 720,
+        quantity: 20,
+        unit: 'KG',
+        location: 'Banja',
+        status: 'ACTIVE',
+        categoryId: 'cat-cereals',
+        categoryName: 'Cereals and Grains',
+        seller: { id: 's1', fullName: 'Abebe Kebede', businessName: 'Awi Highland Agro Produce', phone: '+251911223344', location: 'Injibara' },
+        images: [],
+        createdAt: '2026-12-20T12:00:00Z',
+      },
+    ];
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Listings' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'Awi Forest Honey' })).toBeInTheDocument();
+  });
+
+  it('PublicProductDetailPage renders DB product details and routes unauthenticated visitors to existing login/register', async () => {
+    mockMatchMedia(false);
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      if (String(url).includes('/api/products/pub-p1')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'pub-p1',
+            name: 'White Magna Teff',
+            description: 'Grade-A cleaned highland white teff.',
+            price: 9800,
+            quantity: 45,
+            unit: 'QUINTAL',
+            location: 'Injibara',
+            status: 'ACTIVE',
+            categoryId: 'cat-cereals',
+            categoryName: 'Cereals and Grains',
+            seller: { id: 's1', fullName: 'Abebe Kebede', businessName: 'Awi Highland Agro Produce', phone: '+251911223344', location: 'Injibara' },
+            images: [{ id: 'img-101' }, { id: 'img-102' }],
+            createdAt: '2026-12-20T10:00:00Z',
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/marketplace/pub-p1']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'White Magna Teff' })).toBeInTheDocument();
+    expect(screen.getByText('Grade-A cleaned highland white teff.')).toBeInTheDocument();
+    expect(screen.getByText('Available: 45 QUINTAL')).toBeInTheDocument();
+    expect(screen.getByText('Awi Highland Agro Produce')).toBeInTheDocument();
+    expect(screen.getByText('Phone: +251911223344')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'White Magna Teff' })).toHaveAttribute('src', '/api/images/img-101');
+    expect(screen.getByRole('link', { name: 'Sign In to Order' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Create Buyer Account' })).toHaveAttribute('href', '/register');
   });
 });

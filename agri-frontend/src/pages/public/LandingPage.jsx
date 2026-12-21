@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import '../../styles/landing.css';
 import aboutFarmerImg from '../../assets/about-farmer.jpg';
 import catCerealsImg from '../../assets/cat-cereals.jpg';
@@ -186,7 +186,6 @@ const LANDING_NAV_ITEMS = [
 export function LandingPage() {
   const { isAuthenticated, role } = useAuth();
   const { theme } = useTheme();
-  const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState(() => {
@@ -194,7 +193,6 @@ export function LandingPage() {
     return LANDING_NAV_ITEMS.some((item) => item.id === hashId) ? hashId : 'home';
   });
   const clickScrollLockRef = useRef(0);
-  const [authPromptOpen, setAuthPromptOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].name);
   const [activeStep, setActiveStep] = useState(WORKFLOW_STEPS[0].num);
 
@@ -248,14 +246,6 @@ export function LandingPage() {
       window.removeEventListener('hashchange', onHashChange);
     };
   }, []);
-
-  const handleExploreProducts = () => {
-    if (isAuthenticated) {
-      navigate('/products');
-    } else {
-      setAuthPromptOpen(true);
-    }
-  };
 
   const handleContactSubmit = (e) => {
     e.preventDefault();
@@ -313,6 +303,17 @@ export function LandingPage() {
           <nav className={`landing-nav-links${mobileMenuOpen ? ' is-open' : ''}`} aria-label="Public Navigation">
             <div className="landing-nav-center">
               {LANDING_NAV_ITEMS.map((item) => {
+                if (item.id === 'products') {
+                  return (
+                    <Link
+                      key={item.id}
+                      to="/marketplace"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                }
                 const isActive = activeSection === item.id;
                 return (
                   <a
@@ -386,9 +387,9 @@ export function LandingPage() {
             </p>
 
             <div className="landing-hero-actions">
-              <button type="button" className="btn landing-btn-green landing-cta-lg" onClick={handleExploreProducts}>
+              <Link to="/marketplace" className="btn landing-btn-green landing-cta-lg">
                 Explore Products →
-              </button>
+              </Link>
               <a href="#how-it-works" className="btn landing-cta-lg landing-btn-play" onClick={() => handleNavSelect('how-it-works')}>
                 <span className="landing-play-badge" aria-hidden="true">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
@@ -405,23 +406,6 @@ export function LandingPage() {
                 <strong>{HERO_FEATURE_BADGE.label}</strong>
               </div>
             </div>
-
-            {authPromptOpen && !isAuthenticated ? (
-              <div className="landing-auth-prompt" role="alert">
-                <strong>Sign in required to browse live seller listings</strong>
-                <p>
-                  Live agricultural product quantities, prices, and ordering require an authenticated buyer or seller
-                  session.
-                </p>
-                <div className="landing-auth-prompt-actions">
-                  <Link to="/login" className="btn landing-btn-green btn-sm">Sign In</Link>
-                  <Link to="/register" className="btn btn-secondary btn-sm">Create Account</Link>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAuthPromptOpen(false)}>
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-            ) : null}
           </div>
         </div>
       </section>
@@ -474,13 +458,16 @@ export function LandingPage() {
               </div>
             </div>
             <div className="landing-cat-focus-cta">
+              <Link
+                to={`/marketplace?category=${encodeURIComponent(selectedCat.name)}`}
+                className="btn landing-btn-gold btn-sm"
+              >
+                Browse {selectedCat.name} →
+              </Link>
               {isAuthenticated ? (
-                <Link to="/products" className="btn landing-btn-gold btn-sm">Browse Live Catalogue</Link>
+                <Link to="/products" className="btn btn-sm landing-btn-ghost">Open Workspace Catalogue</Link>
               ) : (
-                <>
-                  <Link to="/login" className="btn landing-btn-gold btn-sm">Sign In to Browse</Link>
-                  <Link to="/register" className="btn btn-sm landing-btn-ghost">Register Now</Link>
-                </>
+                <Link to="/login" className="btn btn-sm landing-btn-ghost">Sign In to Order</Link>
               )}
             </div>
           </aside>
@@ -781,8 +768,9 @@ export function LandingPage() {
             <h4>Quick Links</h4>
             <ul className="landing-footer-links">
               <li><a href="#home" onClick={() => handleNavSelect('home')}>Home</a></li>
+              <li><Link to="/marketplace">Browse Public Products</Link></li>
               <li><a href="#about" onClick={() => handleNavSelect('about')}>About Us</a></li>
-              <li><a href="#products" onClick={() => handleNavSelect('products')}>Products</a></li>
+              <li><a href="#products" onClick={() => handleNavSelect('products')}>Categories</a></li>
               <li><a href="#how-it-works" onClick={() => handleNavSelect('how-it-works')}>How It Works</a></li>
               <li><a href="#contact" onClick={() => handleNavSelect('contact')}>Contact Us</a></li>
               <li><Link to="/login">Sign In</Link></li>
