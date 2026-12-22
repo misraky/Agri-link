@@ -11,6 +11,7 @@ import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { BrowseProductsPage } from '../pages/buyer/BrowseProductsPage';
 import { MyOrdersPage } from '../pages/buyer/MyOrdersPage';
+import { ProductDetailPage } from '../pages/buyer/ProductDetailPage';
 import { IncomingOrdersPage } from '../pages/seller/IncomingOrdersPage';
 import { NotificationsPage } from '../pages/shared/NotificationsPage';
 import { AppRoutes } from '../routes/AppRoutes';
@@ -1168,5 +1169,104 @@ describe('AgriLink React UI Components', () => {
         expect.anything()
       )
     );
+  });
+
+  it('ProductDetailPage preserves loading, gallery, validation, and add-to-basket flow with glassmorphism UI', async () => {
+    mockMatchMedia(false);
+    sessionStorage.setItem(
+      'agrilink_session_v1',
+      JSON.stringify({
+        token: 'buyer-token',
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { id: 'b1', fullName: 'Tigist Alemu', email: 'buyer@agrilink.local', role: 'BUYER' },
+      })
+    );
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn((blob) => `blob:mock-${blob?.name || 'img'}`);
+    URL.revokeObjectURL = vi.fn();
+
+    try {
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        const target = String(url);
+        if (target.includes('/api/products/p1')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: 'p1',
+              name: 'White Magna Teff',
+              categoryName: 'Cereals and Grains',
+              location: 'Injibara',
+              description: 'Clean highland teff harvested in Awi Zone.',
+              price: 9800,
+              quantity: 12,
+              unit: 'QUINTAL',
+              images: [{ id: 'img1' }, { id: 'img2' }],
+              seller: {
+                id: 's1',
+                fullName: 'Abebe Kebede',
+                businessName: 'Awi Highland Agro Produce',
+                phone: '+251911223344',
+                location: 'Injibara, Awi Zone',
+              },
+            }),
+          };
+        }
+        if (target.includes('/api/images/')) {
+          return {
+            ok: true,
+            status: 200,
+            blob: async () => new Blob(['img'], { type: 'image/jpeg' }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ unreadCount: 0 }) };
+      });
+
+      const { container } = render(
+        <MemoryRouter initialEntries={['/products/p1']}>
+          <AuthProvider>
+            <BasketProvider>
+              <Routes>
+                <Route element={<ProtectedRoute><LayoutShell /></ProtectedRoute>}>
+                  <Route path="/products/:id" element={<ProductDetailPage />} />
+                  <Route path="/basket" element={<div>Basket Screen</div>} />
+                </Route>
+              </Routes>
+            </BasketProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByRole('heading', { name: 'White Magna Teff' })).toBeInTheDocument();
+      expect(screen.getByText(/Awi Highland Agro Produce/)).toBeInTheDocument();
+      expect(screen.getByText(/Available: 12 QUINTAL/)).toBeInTheDocument();
+      expect(screen.getByText('In Stock')).toBeInTheDocument();
+      expect(container.querySelector('.product-detail-page')).toBeInTheDocument();
+      expect(container.querySelectorAll('.glass-surface').length).toBeGreaterThanOrEqual(2);
+      expect(container.querySelector('.glass-surface--mint')).toBeInTheDocument();
+
+      // Switch gallery thumbnail
+      const secondThumb = await screen.findByRole('button', { name: /View image 2 of White Magna Teff/i });
+      fireEvent.click(secondThumb);
+      expect(secondThumb).toHaveAttribute('aria-pressed', 'true');
+
+      // Exceeding available stock shows validation error
+      const qtyInput = screen.getByLabelText('Quantity (QUINTAL)');
+      fireEvent.change(qtyInput, { target: { value: '20' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add to Request Basket' }));
+      expect(screen.getByText('Only 12 QUINTAL available.')).toBeInTheDocument();
+
+      // Valid quantity adds item to basket and enables Open Basket navigation
+      fireEvent.change(qtyInput, { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add to Request Basket' }));
+      expect(screen.getByText(/Added 3 QUINTAL of White Magna Teff to your request basket\./)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open Basket' }));
+      expect(screen.getByText('Basket Screen')).toBeInTheDocument();
+    } finally {
+      URL.createObjectURL = originalCreateObjectUrl;
+      URL.revokeObjectURL = originalRevokeObjectUrl;
+    }
   });
 });
