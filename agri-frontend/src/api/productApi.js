@@ -1,4 +1,4 @@
-import { apiRequest, apiFetchBlob } from './httpClient';
+import { API_BASE, apiRequest, apiFetchBlob } from './httpClient';
 
 export const productApi = {
   listCategories: (token, includeInactive = false) =>
@@ -29,6 +29,7 @@ export const productApi = {
   deleteImage: (token, productId, imageId) =>
     apiRequest(`/api/products/${productId}/images/${imageId}`, { method: 'DELETE', token }),
   fetchImageBlob: (token, imageId, signal) => apiFetchBlob(`/api/images/${imageId}`, { token, signal }),
+  imageUrl: (imageId) => `${API_BASE}/api/images/${imageId}`,
   importCsv: (token, file) => {
     const fd = new FormData();
     fd.append('file', file);

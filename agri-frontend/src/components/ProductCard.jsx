@@ -4,13 +4,22 @@ import { productApi } from '../api/productApi';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrencyEtb } from '../utils/formatters';
 
-export function ProductCard({ product }) {
+export function ProductCard({ product, detailBasePath = '/products', showDescription = false }) {
   const { token } = useAuth();
   const [thumbUrl, setThumbUrl] = useState(null);
+  const [imgError, setImgError] = useState(false);
   const firstImageId = product.images?.[0]?.id;
 
   useEffect(() => {
-    if (!firstImageId || !token) return;
+    setImgError(false);
+    if (!firstImageId) {
+      setThumbUrl(null);
+      return undefined;
+    }
+    if (!token) {
+      setThumbUrl(productApi.imageUrl(firstImageId));
+      return undefined;
+    }
     const controller = new AbortController();
     let objectUrl = null;
     productApi
@@ -19,39 +28,74 @@ export function ProductCard({ product }) {
         objectUrl = URL.createObjectURL(blob);
         setThumbUrl(objectUrl);
       })
-      .catch(() => {});
+      .catch(() => {
+        setThumbUrl(null);
+      });
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [firstImageId, token]);
 
+  const inStock = Number(product.quantity) > 0;
+  const sellerName = product.seller?.businessName || product.seller?.fullName;
+
   return (
-    <div className="card product-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+    <article className="card product-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
       <div>
         <div className="product-thumb">
-          {thumbUrl ? (
-            <img src={thumbUrl} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          {thumbUrl && !imgError ? (
+            <img
+              src={thumbUrl}
+              alt={product.name}
+              onError={() => setImgError(true)}
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
           ) : (
-            <span style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>{product.categoryName}</span>
+            <div className="product-thumb-placeholder" aria-label="No product image available">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z" />
+                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+              </svg>
+              <span>{product.categoryName || 'Agricultural Produce'}</span>
+            </div>
           )}
         </div>
-        <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem', color: 'var(--ink)' }}>{product.name}</h3>
-        <div style={{ fontWeight: 700, color: 'var(--green-dark)' }}>
+
+        <div className="product-card-meta-row">
+          {product.categoryName ? (
+            <span className="product-card-category-pill">{product.categoryName}</span>
+          ) : null}
+          <span className={`product-card-stock-pill ${inStock ? 'is-in-stock' : 'is-out-of-stock'}`}>
+            {inStock ? 'In Stock' : 'Out of Stock'}
+          </span>
+        </div>
+
+        <h3 style={{ margin: '6px 0 4px', fontSize: '1.06rem', color: 'var(--heading)' }}>{product.name}</h3>
+
+        <div style={{ fontWeight: 700, color: 'var(--green-dark)', fontSize: '1.02rem' }}>
           {formatCurrencyEtb(product.price)} / {product.unit}
         </div>
-        <div style={{ fontSize: '0.88rem', color: 'var(--muted)', marginTop: 4 }}>
-          Available: {product.quantity} {product.unit} · {product.location}
+
+        {showDescription && product.description ? (
+          <p className="product-card-desc">{product.description}</p>
+        ) : null}
+
+        <div style={{ fontSize: '0.88rem', color: 'var(--muted)', marginTop: 6 }}>
+          Available: {product.quantity} {product.unit}{product.location ? ` · ${product.location}` : ''}
         </div>
-        <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
-          Seller: {product.seller?.businessName || product.seller?.fullName}
-        </div>
+        {sellerName ? (
+          <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
+            Seller: {sellerName}
+          </div>
+        ) : null}
       </div>
-      <div style={{ marginTop: 12 }}>
-        <Link className="btn btn-primary btn-sm" to={`/products/${product.id}`}>
+
+      <div style={{ marginTop: 14 }}>
+        <Link className="btn btn-primary btn-sm" to={`${detailBasePath}/${product.id}`}>
           View Details
         </Link>
       </div>
-    </div>
+    </article>
   );
 }
