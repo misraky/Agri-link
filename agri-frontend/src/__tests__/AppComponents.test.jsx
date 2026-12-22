@@ -1460,4 +1460,75 @@ describe('AgriLink React UI Components', () => {
     expect(screen.getByRole('link', { name: 'Sign In to Order' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Create Buyer Account' })).toHaveAttribute('href', '/register');
   });
+
+  it('HowItWorksPage renders buyer/seller journeys, expands/collapses FAQ, and navigates to public products and seller registration', async () => {
+    mockMatchMedia(false);
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      if (String(url).includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (String(url).includes('/api/products')) {
+        return { ok: true, status: 200, json: async () => ({ items: [], page: 0, size: 12, totalElements: 0, totalPages: 0 }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const publicNav = screen.getByRole('navigation', { name: 'Public Navigation' });
+    fireEvent.click(within(publicNav).getByRole('link', { name: 'How It Works' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'How AgriLink Works' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'For Buyers – Find and Order Agricultural Products' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'For Sellers – Showcase and Sell Agricultural Products' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Bringing Buyers and Sellers Together' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ready to Get Started with AgriLink?' })).toBeInTheDocument();
+
+    // Actual categories are shown in Buyer Step 2
+    expect(screen.getByRole('link', { name: 'Cereals and Grains' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Vegetables' })).toBeInTheDocument();
+
+    // FAQ accordion expands & collapses
+    const firstFaqBtn = screen.getByRole('button', { name: 'What is AgriLink?' });
+    const sellerFaqBtn = screen.getByRole('button', { name: 'How can I become a seller?' });
+    expect(firstFaqBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(sellerFaqBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(sellerFaqBtn);
+    expect(sellerFaqBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(firstFaqBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(sellerFaqBtn);
+    expect(sellerFaqBtn).toHaveAttribute('aria-expanded', 'false');
+
+    // Become a Seller opens /register?role=SELLER with Seller fields preselected
+    fireEvent.click(screen.getByRole('link', { name: 'Become a Seller' }));
+    expect(screen.getByRole('heading', { name: /AgriLink Create Account/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Account Role')).toHaveValue('SELLER');
+    expect(screen.getByLabelText('Business / Farm Name')).toBeInTheDocument();
+    unmount();
+
+    // Explore Products opens the Public Products Page (/marketplace)
+    render(
+      <MemoryRouter initialEntries={['/how-it-works']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const exploreLinks = screen.getAllByRole('link', { name: /Explore Products/i });
+    fireEvent.click(exploreLinks[0]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Explore Agricultural Products' })).toBeInTheDocument();
+  });
 });
