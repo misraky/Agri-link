@@ -1,0 +1,890 @@
+/* =====================================================================
+   HowItWorksPage — AgriLink Public Guide
+   Color Identity:
+     Deep Forest:   #0B3D27
+     Emerald:       #16834A
+     Natural Green: #4CAF50
+     Light Mint:    #DDF3E3
+     Frosted White: rgba(255, 255, 255, 0.65)
+     Soft Bg:       #F4F8F3
+     Golden Accent: #D6A83F
+   ===================================================================== */
+
+.hiw-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.hiw-glass {
+  background: var(--glass-bg, rgba(255, 255, 255, 0.65));
+  background-image: var(--glass-bg-gradient);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.82));
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+}
+
+/* =====================================================================
+   Hero Section
+   ===================================================================== */
+.hiw-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 24px;
+  align-items: center;
+  border-top: 3.5px solid #D6A83F;
+}
+
+.hiw-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hiw-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: #DDF3E3;
+  border: 1px solid rgba(22, 131, 74, 0.28);
+  color: #0B3D27;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+[data-theme="dark"] .hiw-kicker {
+  background: rgba(22, 131, 74, 0.34);
+  border-color: rgba(214, 168, 63, 0.44);
+  color: #F3D98C;
+}
+
+.hiw-hero-copy h1 {
+  margin: 0;
+  font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+  font-weight: 800;
+  line-height: 1.12;
+  color: var(--heading);
+}
+
+.hiw-hero-subtitle {
+  margin: 0;
+  font-size: clamp(1.02rem, 1.5vw, 1.18rem);
+  font-weight: 700;
+  color: #16834A;
+  line-height: 1.45;
+}
+
+[data-theme="dark"] .hiw-hero-subtitle {
+  color: #F3D98C;
+}
+
+.hiw-hero-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.62;
+  max-width: 600px;
+}
+
+.hiw-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.hiw-hero-media {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 14px 34px rgba(11, 61, 39, 0.16);
+  background: #F4F8F3;
+  aspect-ratio: 16 / 10;
+}
+
+.hiw-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hiw-hero-media-caption {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(11, 61, 39, 0.80);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(221, 243, 227, 0.30);
+  color: #FFFFFF;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* =====================================================================
+   Section Headings & Shared Section Containers
+   ===================================================================== */
+.hiw-section {
+  padding: 28px;
+}
+
+.hiw-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.hiw-section-head h2 {
+  margin: 6px 0 0;
+  font-size: clamp(1.42rem, 2.3vw, 1.9rem);
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.hiw-section-lead {
+  margin: 0;
+  max-width: 520px;
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.hiw-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.hiw-role-pill--buyer {
+  background: #DDF3E3;
+  color: #0B3D27;
+  border: 1px solid rgba(22, 131, 74, 0.30);
+}
+
+.hiw-role-pill--seller {
+  background: rgba(243, 217, 140, 0.36);
+  color: #7A5407;
+  border: 1px solid rgba(214, 168, 63, 0.55);
+}
+
+[data-theme="dark"] .hiw-role-pill--buyer {
+  background: rgba(22, 131, 74, 0.35);
+  color: #DDF3E3;
+  border-color: rgba(76, 175, 80, 0.45);
+}
+
+[data-theme="dark"] .hiw-role-pill--seller {
+  background: rgba(214, 168, 63, 0.22);
+  color: #F3D98C;
+  border-color: rgba(214, 168, 63, 0.48);
+}
+
+/* =====================================================================
+   Overview 4-Step Process Flow
+   ===================================================================== */
+.hiw-overview-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  position: relative;
+}
+
+.hiw-overview-step {
+  position: relative;
+  padding: 20px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(22, 131, 74, 0.20);
+  box-shadow: 0 6px 18px rgba(11, 61, 39, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme="dark"] .hiw-overview-step {
+  background: rgba(12, 38, 26, 0.78);
+  border-color: rgba(221, 243, 227, 0.20);
+}
+
+.hiw-overview-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 40px;
+  right: -17px;
+  width: 18px;
+  height: 2px;
+  background: linear-gradient(90deg, #16834A, #D6A83F);
+  z-index: 2;
+}
+
+.hiw-overview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hiw-overview-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #16834A, #4CAF50);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(22, 131, 74, 0.24);
+}
+
+.hiw-overview-num {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #16834A;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #DDF3E3;
+  border: 1px solid rgba(22, 131, 74, 0.24);
+}
+
+[data-theme="dark"] .hiw-overview-num {
+  background: rgba(22, 131, 74, 0.34);
+  color: #F3D98C;
+}
+
+.hiw-overview-step h3 {
+  margin: 0;
+  font-size: 1.03rem;
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.hiw-overview-step p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.hiw-role-split-note {
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgba(221, 243, 227, 0.72);
+  border: 1px solid rgba(22, 131, 74, 0.26);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: #0B3D27;
+  font-size: 0.91rem;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .hiw-role-split-note {
+  background: rgba(16, 54, 36, 0.72);
+  border-color: rgba(221, 243, 227, 0.22);
+  color: #EEF7F0;
+}
+
+.hiw-role-jump-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* =====================================================================
+   Buyer Section (Cool Mint & Emerald Glass Treatment)
+   ===================================================================== */
+.hiw-buyer-section {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(221, 243, 227, 0.62) 100%
+  );
+  border-top: 4px solid #16834A;
+}
+
+[data-theme="dark"] .hiw-buyer-section {
+  background: linear-gradient(
+    155deg,
+    rgba(13, 44, 30, 0.80) 0%,
+    rgba(10, 34, 23, 0.74) 100%
+  );
+}
+
+.hiw-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.hiw-step-card {
+  padding: 20px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(22, 131, 74, 0.18);
+  box-shadow: 0 6px 20px rgba(11, 61, 39, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.hiw-step-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(22, 131, 74, 0.42);
+  box-shadow: 0 12px 26px rgba(11, 61, 39, 0.13);
+}
+
+[data-theme="dark"] .hiw-step-card {
+  background: rgba(11, 34, 24, 0.86);
+  border-color: rgba(221, 243, 227, 0.18);
+}
+
+.hiw-step-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hiw-step-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #DDF3E3;
+  border: 1px solid rgba(22, 131, 74, 0.28);
+  color: #0B3D27;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .hiw-step-icon {
+  background: rgba(22, 131, 74, 0.34);
+  color: #DDF3E3;
+}
+
+.hiw-step-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #16834A;
+}
+
+[data-theme="dark"] .hiw-step-label {
+  color: #81C784;
+}
+
+.hiw-step-card h3 {
+  margin: 2px 0 0;
+  font-size: 1.03rem;
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.hiw-step-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.56;
+  color: var(--muted);
+}
+
+.hiw-step-detail {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: #0B3D27;
+}
+
+[data-theme="dark"] .hiw-step-detail {
+  color: #C2DBC9;
+}
+
+.hiw-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.hiw-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #F4F8F3;
+  border: 1px solid rgba(22, 131, 74, 0.24);
+  color: #0B3D27;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.hiw-cat-chip:hover {
+  background: #DDF3E3;
+  border-color: #16834A;
+  text-decoration: none;
+}
+
+[data-theme="dark"] .hiw-cat-chip {
+  background: rgba(22, 131, 74, 0.28);
+  border-color: rgba(221, 243, 227, 0.22);
+  color: #EEF7F0;
+}
+
+.hiw-section-cta {
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.80);
+  border: 1px solid rgba(22, 131, 74, 0.22);
+}
+
+[data-theme="dark"] .hiw-section-cta {
+  background: rgba(11, 34, 24, 0.82);
+  border-color: rgba(221, 243, 227, 0.20);
+}
+
+.hiw-section-cta p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--heading);
+  font-size: 0.94rem;
+}
+
+/* =====================================================================
+   Seller Section (Deep Forest & Golden Accent Complementary Treatment)
+   ===================================================================== */
+.hiw-seller-section {
+  background: linear-gradient(
+    155deg,
+    rgba(244, 248, 243, 0.82) 0%,
+    rgba(243, 217, 140, 0.22) 100%
+  );
+  border-top: 4px solid #D6A83F;
+}
+
+[data-theme="dark"] .hiw-seller-section {
+  background: linear-gradient(
+    155deg,
+    rgba(16, 48, 33, 0.84) 0%,
+    rgba(32, 46, 24, 0.78) 100%
+  );
+}
+
+.hiw-seller-section .hiw-step-card {
+  border-color: rgba(214, 168, 63, 0.34);
+}
+
+.hiw-seller-section .hiw-step-card:hover {
+  border-color: #D6A83F;
+}
+
+.hiw-seller-section .hiw-step-icon {
+  background: rgba(243, 217, 140, 0.42);
+  border-color: rgba(214, 168, 63, 0.60);
+  color: #0B3D27;
+}
+
+[data-theme="dark"] .hiw-seller-section .hiw-step-icon {
+  background: rgba(214, 168, 63, 0.22);
+  color: #F3D98C;
+}
+
+.hiw-seller-section .hiw-step-label {
+  color: #9B7114;
+}
+
+[data-theme="dark"] .hiw-seller-section .hiw-step-label {
+  color: #F3D98C;
+}
+
+/* =====================================================================
+   Bringing Buyers and Sellers Together
+   ===================================================================== */
+.hiw-connect-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.hiw-connect-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.hiw-connect-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(22, 131, 74, 0.18);
+}
+
+[data-theme="dark"] .hiw-connect-item {
+  background: rgba(11, 34, 24, 0.82);
+  border-color: rgba(221, 243, 227, 0.18);
+}
+
+.hiw-connect-bullet {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #16834A, #4CAF50);
+  color: #FFFFFF;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.hiw-connect-item strong {
+  display: block;
+  color: var(--heading);
+  font-size: 0.93rem;
+}
+
+.hiw-connect-item span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+/* Ecosystem Diagram Card */
+.hiw-diagram-card {
+  padding: 22px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(11, 61, 39, 0.90) 0%, rgba(22, 131, 74, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+  box-shadow: 0 18px 42px rgba(11, 61, 39, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hiw-diagram-photo {
+  height: 132px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  position: relative;
+}
+
+.hiw-diagram-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hiw-diagram-photo-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 61, 39, 0.84);
+  color: #F3D98C;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.hiw-diagram-nodes {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.hiw-diagram-node {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.hiw-diagram-node-tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #F3D98C;
+  margin-bottom: 3px;
+}
+
+.hiw-diagram-node strong {
+  display: block;
+  font-size: 0.94rem;
+  color: #FFFFFF;
+}
+
+.hiw-diagram-node span {
+  display: block;
+  font-size: 0.78rem;
+  color: #DDF3E3;
+  margin-top: 3px;
+  line-height: 1.38;
+}
+
+.hiw-diagram-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(214, 168, 63, 0.24);
+  border: 1px solid rgba(243, 217, 140, 0.55);
+  color: #F3D98C;
+  font-weight: 800;
+}
+
+.hiw-diagram-center {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(243, 217, 140, 0.48);
+  text-align: center;
+}
+
+.hiw-diagram-center strong {
+  display: block;
+  color: #F3D98C;
+  font-size: 0.92rem;
+}
+
+.hiw-diagram-center span {
+  display: block;
+  font-size: 0.8rem;
+  color: #F4F8F3;
+  margin-top: 3px;
+}
+
+/* =====================================================================
+   FAQ Accordion
+   ===================================================================== */
+.hiw-faq-list {
+  display: grid;
+  gap: 10px;
+}
+
+.hiw-faq-item {
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(22, 131, 74, 0.20);
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hiw-faq-item.is-open {
+  border-color: #16834A;
+  box-shadow: 0 8px 22px rgba(11, 61, 39, 0.10);
+}
+
+[data-theme="dark"] .hiw-faq-item {
+  background: rgba(11, 34, 24, 0.84);
+  border-color: rgba(221, 243, 227, 0.18);
+}
+
+[data-theme="dark"] .hiw-faq-item.is-open {
+  border-color: #D6A83F;
+}
+
+.hiw-faq-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 18px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--heading);
+  cursor: pointer;
+}
+
+.hiw-faq-trigger:focus-visible {
+  outline: 2px solid #D6A83F;
+  outline-offset: -2px;
+}
+
+.hiw-faq-chevron {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #DDF3E3;
+  color: #0B3D27;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.hiw-faq-item.is-open .hiw-faq-chevron {
+  transform: rotate(180deg);
+  background: #16834A;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .hiw-faq-chevron {
+  background: rgba(22, 131, 74, 0.34);
+  color: #F3D98C;
+}
+
+.hiw-faq-panel {
+  padding: 0 18px 16px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+/* =====================================================================
+   Final Call-To-Action Section
+   ===================================================================== */
+.hiw-cta-banner {
+  padding: 34px 30px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(11, 61, 39, 0.90) 0%, rgba(22, 131, 74, 0.84) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-top: 3.5px solid #D6A83F;
+  box-shadow: 0 20px 46px rgba(11, 61, 39, 0.24);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.hiw-cta-copy {
+  max-width: 650px;
+}
+
+.hiw-cta-copy h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.5rem, 2.6vw, 2.05rem);
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.hiw-cta-copy p {
+  margin: 0;
+  color: #DDF3E3;
+  font-size: 0.97rem;
+  line-height: 1.58;
+}
+
+.hiw-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* =====================================================================
+   Responsive Breakpoints (Desktop -> Laptop -> Tablet -> Mobile)
+   ===================================================================== */
+@media (max-width: 1024px) {
+  .hiw-hero,
+  .hiw-connect-grid {
+    grid-template-columns: 1fr;
+  }
+  .hiw-overview-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hiw-overview-step:not(:last-child)::after {
+    display: none;
+  }
+  .hiw-steps-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .hiw-hero,
+  .hiw-section,
+  .hiw-cta-banner {
+    padding: 20px 18px;
+  }
+  .hiw-overview-flow,
+  .hiw-steps-grid,
+  .hiw-diagram-nodes {
+    grid-template-columns: 1fr;
+  }
+  .hiw-diagram-arrow {
+    margin: 0 auto;
+    transform: rotate(90deg);
+  }
+  .hiw-hero-actions .btn,
+  .hiw-cta-actions .btn,
+  .hiw-section-cta .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hiw-step-card,
+  .hiw-faq-chevron {
+    transition: none;
+  }
+}

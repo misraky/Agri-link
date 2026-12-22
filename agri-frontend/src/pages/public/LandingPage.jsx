@@ -314,6 +314,17 @@ export function LandingPage() {
                     </Link>
                   );
                 }
+                if (item.id === 'how-it-works') {
+                  return (
+                    <Link
+                      key={item.id}
+                      to="/how-it-works"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                }
                 const isActive = activeSection === item.id;
                 return (
                   <a
@@ -390,14 +401,14 @@ export function LandingPage() {
               <Link to="/marketplace" className="btn landing-btn-green landing-cta-lg">
                 Explore Products →
               </Link>
-              <a href="#how-it-works" className="btn landing-cta-lg landing-btn-play" onClick={() => handleNavSelect('how-it-works')}>
+              <Link to="/how-it-works" className="btn landing-cta-lg landing-btn-play" onClick={() => setMobileMenuOpen(false)}>
                 <span className="landing-play-badge" aria-hidden="true">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
                     <polygon points="6 4 20 12 6 20 6 4" />
                   </svg>
                 </span>
                 <span>How It Works</span>
-              </a>
+              </Link>
             </div>
 
             <div className="landing-trust-bar" aria-label="Marketplace Highlight">
@@ -771,7 +782,7 @@ export function LandingPage() {
               <li><Link to="/marketplace">Browse Public Products</Link></li>
               <li><a href="#about" onClick={() => handleNavSelect('about')}>About Us</a></li>
               <li><a href="#products" onClick={() => handleNavSelect('products')}>Categories</a></li>
-              <li><a href="#how-it-works" onClick={() => handleNavSelect('how-it-works')}>How It Works</a></li>
+              <li><Link to="/how-it-works">How It Works</Link></li>
               <li><a href="#contact" onClick={() => handleNavSelect('contact')}>Contact Us</a></li>
               <li><Link to="/login">Sign In</Link></li>
               <li><Link to="/register">Register</Link></li>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi } from '../../api/authApi';
 import { AsyncButton } from '../../components/AsyncButton';
 import { AuthShowcaseLayout } from '../../components/AuthShowcaseLayout';
@@ -11,12 +11,14 @@ import { validateEmail } from '../../utils/formatters';
 export function RegisterPage() {
   const { saveSession } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialRole = searchParams.get('role')?.toUpperCase() === 'SELLER' ? 'SELLER' : 'BUYER';
   const [form, setForm] = useState({
     fullName: '',
     email: '',
     phone: '',
     password: '',
-    role: 'BUYER',
+    role: initialRole,
     businessName: '',
     sellerLocation: '',
     sellerDescription: '',

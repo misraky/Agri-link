@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { LandingPage } from '../pages/public/LandingPage';
+import { HowItWorksPage } from '../pages/public/HowItWorksPage';
 import { PublicProductsPage } from '../pages/public/PublicProductsPage';
 import { PublicProductDetailPage } from '../pages/public/PublicProductDetailPage';
 import { BrowseProductsPage } from '../pages/buyer/BrowseProductsPage';
@@ -27,6 +28,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/how-it-works" element={<HowItWorksPage />} />
       <Route path="/marketplace" element={<PublicProductsPage />} />
       <Route path="/marketplace/:id" element={<PublicProductDetailPage />} />
       <Route path="/login" element={isAuthenticated ? <Navigate to={homeRouteForRole(role)} replace /> : <LoginPage />} />

@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { homeRouteForRole } from '../routes/ProtectedRoute';
 
-export function PublicProductsLayout({ children }) {
+export function PublicProductsLayout({ activeNav = 'products', children }) {
   const { isAuthenticated, role } = useAuth();
   const { theme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -52,15 +52,20 @@ export function PublicProductsLayout({ children }) {
               </Link>
               <Link
                 to="/marketplace"
-                className="is-active"
-                aria-current="page"
+                className={activeNav === 'products' ? 'is-active' : undefined}
+                aria-current={activeNav === 'products' ? 'page' : undefined}
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <span>Products</span>
               </Link>
-              <a href="/#how-it-works" onClick={() => setMobileMenuOpen(false)}>
+              <Link
+                to="/how-it-works"
+                className={activeNav === 'how-it-works' ? 'is-active' : undefined}
+                aria-current={activeNav === 'how-it-works' ? 'page' : undefined}
+                onClick={() => setMobileMenuOpen(false)}
+              >
                 <span>How It Works</span>
-              </a>
+              </Link>
               <a href="/#about" onClick={() => setMobileMenuOpen(false)}>
                 <span>About Us</span>
               </a>
@@ -120,7 +125,7 @@ export function PublicProductsLayout({ children }) {
               <li><Link to="/">Home</Link></li>
               <li><Link to="/marketplace">Products</Link></li>
               <li><a href="/#about">About Us</a></li>
-              <li><a href="/#how-it-works">How It Works</a></li>
+              <li><Link to="/how-it-works">How It Works</Link></li>
               <li><a href="/#contact">Contact Us</a></li>
             </ul>
           </div>
