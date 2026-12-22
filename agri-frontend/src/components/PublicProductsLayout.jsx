@@ -66,9 +66,14 @@ export function PublicProductsLayout({ activeNav = 'products', children }) {
               >
                 <span>How It Works</span>
               </Link>
-              <a href="/#about" onClick={() => setMobileMenuOpen(false)}>
+              <Link
+                to="/about"
+                className={activeNav === 'about' ? 'is-active' : undefined}
+                aria-current={activeNav === 'about' ? 'page' : undefined}
+                onClick={() => setMobileMenuOpen(false)}
+              >
                 <span>About Us</span>
-              </a>
+              </Link>
               <a href="/#contact" onClick={() => setMobileMenuOpen(false)}>
                 <span>Contact Us</span>
               </a>
@@ -124,7 +129,7 @@ export function PublicProductsLayout({ activeNav = 'products', children }) {
             <ul className="landing-footer-links">
               <li><Link to="/">Home</Link></li>
               <li><Link to="/marketplace">Products</Link></li>
-              <li><a href="/#about">About Us</a></li>
+              <li><Link to="/about">About Us</Link></li>
               <li><Link to="/how-it-works">How It Works</Link></li>
               <li><a href="/#contact">Contact Us</a></li>
             </ul>

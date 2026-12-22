@@ -1,0 +1,660 @@
+/* =====================================================================
+   AboutUsPage — AgriLink Public Website
+   Color Identity:
+     Deep Forest:   #0B3D27
+     Emerald:       #16834A
+     Natural Green: #4CAF50
+     Light Mint:    #DDF3E3
+     Frosted White: rgba(255, 255, 255, 0.65)
+     Soft Bg:       #F4F8F3
+     Golden Accent: #D6A83F
+   ===================================================================== */
+
+.about-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.about-glass {
+  background: var(--glass-bg, rgba(255, 255, 255, 0.65));
+  background-image: var(--glass-bg-gradient);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.82));
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+}
+
+.about-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: #DDF3E3;
+  border: 1px solid rgba(22, 131, 74, 0.28);
+  color: #0B3D27;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+[data-theme="dark"] .about-kicker {
+  background: rgba(22, 131, 74, 0.34);
+  border-color: rgba(214, 168, 63, 0.44);
+  color: #F3D98C;
+}
+
+/* =====================================================================
+   A. Hero Section
+   ===================================================================== */
+.about-hero {
+  padding: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 24px;
+  align-items: center;
+  border-top: 3.5px solid #16834A;
+}
+
+.about-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.about-hero-copy h1 {
+  margin: 0;
+  font-size: clamp(1.95rem, 3.6vw, 2.85rem);
+  font-weight: 800;
+  line-height: 1.12;
+  color: var(--heading);
+}
+
+.about-hero-subtitle {
+  margin: 0;
+  font-size: clamp(1.02rem, 1.5vw, 1.18rem);
+  font-weight: 700;
+  color: #16834A;
+  line-height: 1.45;
+}
+
+[data-theme="dark"] .about-hero-subtitle {
+  color: #F3D98C;
+}
+
+.about-hero-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.64;
+  max-width: 590px;
+}
+
+.about-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.about-hero-media {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.80);
+  box-shadow: 0 14px 34px rgba(11, 61, 39, 0.16);
+  background: #F4F8F3;
+  aspect-ratio: 16 / 10;
+}
+
+.about-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.about-hero-caption {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(11, 61, 39, 0.80);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(221, 243, 227, 0.28);
+  color: #FFFFFF;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* =====================================================================
+   Shared Section Layout
+   ===================================================================== */
+.about-section {
+  padding: 28px;
+}
+
+.about-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-section-head h2 {
+  margin: 6px 0 0;
+  font-size: clamp(1.42rem, 2.3vw, 1.9rem);
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.about-section-lead {
+  margin: 0;
+  max-width: 520px;
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.56;
+}
+
+/* =====================================================================
+   B. Who We Are + C. Our Mission + D. Our Vision
+   ===================================================================== */
+.about-who-card {
+  padding: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 22px;
+  align-items: center;
+}
+
+.about-who-copy h2 {
+  margin: 8px 0 12px;
+  font-size: clamp(1.45rem, 2.4vw, 1.95rem);
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.about-who-copy p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.97rem;
+  line-height: 1.66;
+}
+
+.about-who-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.about-who-highlights {
+  display: grid;
+  gap: 10px;
+}
+
+.about-who-highlight-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(22, 131, 74, 0.20);
+}
+
+[data-theme="dark"] .about-who-highlight-item {
+  background: rgba(11, 34, 24, 0.82);
+  border-color: rgba(221, 243, 227, 0.18);
+}
+
+.about-who-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #DDF3E3;
+  color: #0B3D27;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .about-who-ico {
+  background: rgba(22, 131, 74, 0.34);
+  color: #DDF3E3;
+}
+
+.about-who-highlight-item strong {
+  display: block;
+  color: var(--heading);
+  font-size: 0.92rem;
+}
+
+.about-who-highlight-item span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-top: 2px;
+}
+
+.about-mv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.about-mv-card {
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.about-mv-card--mission {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.78) 0%, rgba(221, 243, 227, 0.66) 100%);
+  border-top: 4px solid #16834A;
+}
+
+.about-mv-card--vision {
+  background: linear-gradient(150deg, rgba(244, 248, 243, 0.82) 0%, rgba(243, 217, 140, 0.24) 100%);
+  border-top: 4px solid #D6A83F;
+}
+
+[data-theme="dark"] .about-mv-card--mission {
+  background: linear-gradient(150deg, rgba(13, 44, 30, 0.82) 0%, rgba(10, 34, 23, 0.76) 100%);
+}
+
+[data-theme="dark"] .about-mv-card--vision {
+  background: linear-gradient(150deg, rgba(16, 48, 33, 0.84) 0%, rgba(34, 48, 26, 0.78) 100%);
+}
+
+.about-mv-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.about-mv-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.about-mv-card--mission .about-mv-icon {
+  background: linear-gradient(135deg, #16834A, #4CAF50);
+  color: #FFFFFF;
+}
+
+.about-mv-card--vision .about-mv-icon {
+  background: linear-gradient(135deg, #D6A83F, #F3D98C);
+  color: #0B3D27;
+}
+
+.about-mv-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.about-mv-card p {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.97rem;
+  line-height: 1.65;
+}
+
+/* =====================================================================
+   E. What AgriLink Offers
+   ===================================================================== */
+.about-offers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.about-offer-card {
+  padding: 20px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(22, 131, 74, 0.18);
+  box-shadow: 0 6px 18px rgba(11, 61, 39, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.about-offer-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(22, 131, 74, 0.44);
+  box-shadow: 0 12px 26px rgba(11, 61, 39, 0.13);
+}
+
+[data-theme="dark"] .about-offer-card {
+  background: rgba(11, 34, 24, 0.84);
+  border-color: rgba(221, 243, 227, 0.18);
+}
+
+.about-offer-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #DDF3E3;
+  border: 1px solid rgba(22, 131, 74, 0.28);
+  color: #0B3D27;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-theme="dark"] .about-offer-icon {
+  background: rgba(22, 131, 74, 0.34);
+  color: #DDF3E3;
+}
+
+.about-offer-card h3 {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.about-offer-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.56;
+  color: var(--muted);
+}
+
+/* =====================================================================
+   F. How AgriLink Works (Sellers & Buyers Process)
+   ===================================================================== */
+.about-process-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.about-process-card {
+  padding: 22px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(22, 131, 74, 0.20);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.about-process-card--seller {
+  border-top: 3.5px solid #D6A83F;
+}
+
+.about-process-card--buyer {
+  border-top: 3.5px solid #16834A;
+}
+
+[data-theme="dark"] .about-process-card {
+  background: rgba(11, 34, 24, 0.84);
+  border-color: rgba(221, 243, 227, 0.18);
+}
+
+.about-process-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.about-process-header h3 {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.about-process-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.about-process-badge--seller {
+  background: rgba(243, 217, 140, 0.42);
+  color: #7A5407;
+  border: 1px solid rgba(214, 168, 63, 0.55);
+}
+
+.about-process-badge--buyer {
+  background: #DDF3E3;
+  color: #0B3D27;
+  border: 1px solid rgba(22, 131, 74, 0.28);
+}
+
+[data-theme="dark"] .about-process-badge--seller {
+  background: rgba(214, 168, 63, 0.22);
+  color: #F3D98C;
+}
+
+[data-theme="dark"] .about-process-badge--buyer {
+  background: rgba(22, 131, 74, 0.34);
+  color: #DDF3E3;
+}
+
+.about-process-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.about-process-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(244, 248, 243, 0.90);
+  border: 1px solid rgba(22, 131, 74, 0.14);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .about-process-step {
+  background: rgba(16, 48, 33, 0.72);
+  border-color: rgba(221, 243, 227, 0.16);
+}
+
+.about-process-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #16834A;
+  color: #FFFFFF;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.about-process-card--seller .about-process-num {
+  background: #D6A83F;
+  color: #0B3D27;
+}
+
+/* =====================================================================
+   G. Why Choose AgriLink?
+   ===================================================================== */
+.about-why-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.about-why-photo {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 12px 30px rgba(11, 61, 39, 0.14);
+  aspect-ratio: 16 / 10;
+  background: #F4F8F3;
+}
+
+.about-why-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.about-benefits-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.about-benefit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(22, 131, 74, 0.18);
+  color: var(--heading);
+  font-size: 0.91rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+[data-theme="dark"] .about-benefit-item {
+  background: rgba(11, 34, 24, 0.84);
+  border-color: rgba(221, 243, 227, 0.18);
+}
+
+.about-benefit-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #DDF3E3;
+  color: #16834A;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .about-benefit-check {
+  background: rgba(22, 131, 74, 0.35);
+  color: #F3D98C;
+}
+
+/* =====================================================================
+   H. Call-To-Action Section
+   ===================================================================== */
+.about-cta-banner {
+  padding: 34px 30px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(11, 61, 39, 0.90) 0%, rgba(22, 131, 74, 0.84) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-top: 3.5px solid #D6A83F;
+  box-shadow: 0 20px 46px rgba(11, 61, 39, 0.24);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.about-cta-copy {
+  max-width: 650px;
+}
+
+.about-cta-copy h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.5rem, 2.6vw, 2.05rem);
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.about-cta-copy p {
+  margin: 0;
+  color: #DDF3E3;
+  font-size: 0.97rem;
+  line-height: 1.58;
+}
+
+.about-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* =====================================================================
+   Responsive Breakpoints (Desktop -> Laptop -> Tablet -> Mobile)
+   ===================================================================== */
+@media (max-width: 1024px) {
+  .about-hero,
+  .about-who-card,
+  .about-mv-grid,
+  .about-process-grid,
+  .about-why-grid {
+    grid-template-columns: 1fr;
+  }
+  .about-offers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .about-hero,
+  .about-who-card,
+  .about-mv-card,
+  .about-section,
+  .about-cta-banner {
+    padding: 20px 18px;
+  }
+  .about-offers-grid,
+  .about-benefits-list {
+    grid-template-columns: 1fr;
+  }
+  .about-hero-actions .btn,
+  .about-cta-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-offer-card {
+    transition: none;
+  }
+}

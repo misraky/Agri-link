@@ -287,18 +287,16 @@ describe('AgriLink React UI Components', () => {
     expect(homeNav).not.toHaveClass('is-home-pill');
     expect(homeNav).toHaveAttribute('aria-current', 'page');
     expect(productsNav).toHaveAttribute('href', '/marketplace');
+    expect(aboutNav).toHaveAttribute('href', '/about');
     expect(productsNav.querySelector('svg')).toBeNull();
-
-    fireEvent.click(aboutNav);
-    expect(aboutNav).toHaveClass('is-active');
-    expect(homeNav).not.toHaveClass('is-active');
 
     fireEvent.click(contactNav);
     expect(contactNav).toHaveClass('is-active');
-    expect(aboutNav).not.toHaveClass('is-active');
+    expect(homeNav).not.toHaveClass('is-active');
 
     fireEvent.click(homeNav);
     expect(homeNav).toHaveClass('is-active');
+    expect(contactNav).not.toHaveClass('is-active');
 
     // Categories, interactive spotlight, How It Works simulator, redesigned About Us, Contact
     expect(screen.getByRole('heading', { level: 3, name: 'Cereals and Grains' })).toBeInTheDocument();
@@ -1527,6 +1525,66 @@ describe('AgriLink React UI Components', () => {
       </MemoryRouter>
     );
 
+    const exploreLinks = screen.getAllByRole('link', { name: /Explore Products/i });
+    fireEvent.click(exploreLinks[0]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Explore Agricultural Products' })).toBeInTheDocument();
+  });
+
+  it('AboutUsPage renders sections, integrates public nav/footer, and connects Explore Products and Join as a Seller', async () => {
+    mockMatchMedia(false);
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      if (String(url).includes('/api/categories')) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (String(url).includes('/api/products')) {
+        return { ok: true, status: 200, json: async () => ({ items: [], page: 0, size: 12, totalElements: 0, totalPages: 0 }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const publicNav = screen.getByRole('navigation', { name: 'Public Navigation' });
+    fireEvent.click(within(publicNav).getByRole('link', { name: 'About Us' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'About AgriLink' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Who We Are' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Our Mission' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Our Vision' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'What AgriLink Offers' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'How AgriLink Works' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Why Choose AgriLink?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Be Part of the AgriLink Marketplace' })).toBeInTheDocument();
+
+    // Active nav state on About Us and shared footer present
+    const aboutNav = within(screen.getByRole('navigation', { name: 'Public Navigation' })).getByRole('link', { name: 'About Us' });
+    expect(aboutNav).toHaveClass('is-active');
+    expect(aboutNav).toHaveAttribute('aria-current', 'page');
+
+    // Join as a Seller opens Seller registration flow
+    fireEvent.click(screen.getByRole('link', { name: 'Join as a Seller' }));
+    expect(screen.getByRole('heading', { name: /AgriLink Create Account/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Account Role')).toHaveValue('SELLER');
+    unmount();
+
+    // Explore Products opens Public Products Page (/marketplace)
+    render(
+      <MemoryRouter initialEntries={['/about']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
     const exploreLinks = screen.getAllByRole('link', { name: /Explore Products/i });
     fireEvent.click(exploreLinks[0]);
     expect(await screen.findByRole('heading', { level: 1, name: 'Explore Agricultural Products' })).toBeInTheDocument();
