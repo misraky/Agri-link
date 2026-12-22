@@ -325,6 +325,17 @@ export function LandingPage() {
                     </Link>
                   );
                 }
+                if (item.id === 'about') {
+                  return (
+                    <Link
+                      key={item.id}
+                      to="/about"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                }
                 const isActive = activeSection === item.id;
                 return (
                   <a
@@ -780,7 +791,7 @@ export function LandingPage() {
             <ul className="landing-footer-links">
               <li><a href="#home" onClick={() => handleNavSelect('home')}>Home</a></li>
               <li><Link to="/marketplace">Browse Public Products</Link></li>
-              <li><a href="#about" onClick={() => handleNavSelect('about')}>About Us</a></li>
+              <li><Link to="/about">About Us</Link></li>
               <li><a href="#products" onClick={() => handleNavSelect('products')}>Categories</a></li>
               <li><Link to="/how-it-works">How It Works</Link></li>
               <li><a href="#contact" onClick={() => handleNavSelect('contact')}>Contact Us</a></li>
