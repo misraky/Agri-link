@@ -4,6 +4,7 @@ import com.agrilink.backend.application.service.CategoryService;
 import com.agrilink.backend.infrastructure.UserPrincipal;
 import com.agrilink.common.dto.CategoryDtos.CategoryRequest;
 import com.agrilink.common.dto.CategoryDtos.CategoryResponse;
+import com.agrilink.common.enums.Role;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -22,8 +23,10 @@ public class CategoryController {
     }
 
     @GetMapping("/api/categories")
-    public List<CategoryResponse> list(@RequestParam(defaultValue = "false") boolean includeInactive) {
-        return categoryService.list(!includeInactive);
+    public List<CategoryResponse> list(@AuthenticationPrincipal UserPrincipal principal,
+                                       @RequestParam(defaultValue = "false") boolean includeInactive) {
+        boolean onlyActive = !includeInactive || principal == null || principal.role() != Role.ADMIN;
+        return categoryService.list(onlyActive);
     }
 
     @PreAuthorize("hasRole('ADMIN')")

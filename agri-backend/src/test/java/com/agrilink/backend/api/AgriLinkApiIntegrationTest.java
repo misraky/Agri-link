@@ -246,6 +246,37 @@ class AgriLinkApiIntegrationTest {
                 .andExpect(content().contentType("image/jpeg"))
                 .andExpect(content().bytes(new byte[]{9, 8, 7, 6}));
 
+        // Public unauthenticated catalogue access returns active categories, active products, details, and image
+        mvc.perform(get("/api/categories"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", hasItem("Cereals-" + suffix)));
+        mvc.perform(get("/api/products")
+                        .param("keyword", "Teff")
+                        .param("categoryId", categoryId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(productId.toString()));
+        mvc.perform(get("/api/products/" + productId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(productId.toString()));
+        mvc.perform(get("/api/images/" + replacedImageId))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"));
+
+        // Hidden product is excluded from public search, detail, and image access (even if status=HIDDEN is requested)
+        mvc.perform(delete("/api/products/" + productId).header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("HIDDEN"));
+        mvc.perform(get("/api/products").param("status", "HIDDEN").param("keyword", "Teff " + suffix))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)));
+        mvc.perform(get("/api/products/" + productId))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/images/" + replacedImageId))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch("/api/products/" + productId + "/restore").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
         // Non-owner cannot replace image -> 403
         mvc.perform(multipart(HttpMethod.PUT, "/api/products/" + productId + "/images/" + replacedImageId)
                         .file(pngFile)
