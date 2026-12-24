@@ -93,17 +93,12 @@ export function PublicProductsLayout({ activeNav = 'products', children }) {
                   Go to Workspace →
                 </Link>
               ) : (
-                <>
-                  <Link to="/login" className="landing-signin-link">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
-                    </svg>
-                    <span>Sign In</span>
-                  </Link>
-                  <Link to="/register" className="btn landing-btn-green btn-sm">
-                    Register →
-                  </Link>
-                </>
+                <Link to="/login" className="landing-signin-link">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
+                  </svg>
+                  <span>Sign In</span>
+                </Link>
               )}
             </div>
           </nav>
@@ -143,7 +138,6 @@ export function PublicProductsLayout({ activeNav = 'products', children }) {
             <h4>Account Access</h4>
             <ul className="landing-footer-links">
               <li><Link to="/login">Sign In</Link></li>
-              <li><Link to="/register">Register as Buyer or Seller</Link></li>
               {isAuthenticated ? (
                 <li><Link to={homeRouteForRole(role)}>Open Workspace</Link></li>
               ) : null}

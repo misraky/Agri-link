@@ -1756,4 +1756,47 @@ describe('AgriLink React UI Components', () => {
     expect(screen.getByRole('link', { name: 'support@agrilink.org' })).toHaveAttribute('href', 'mailto:support@agrilink.org');
     expect(screen.getByRole('link', { name: '+251 911 223344' })).toHaveAttribute('href', 'tel:+251911223344');
   });
+
+  it('Public header exposes only Sign In and login page offers a single Buyer/Seller registration button', () => {
+    mockMatchMedia(false);
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <BasketProvider>
+            <AppRoutes />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    const header = document.querySelector('.landing-nav-wrap');
+    const nav = within(header).getByRole('navigation', { name: 'Public Navigation' });
+    ['Home', 'Products', 'How It Works', 'About Us', 'Contact Us'].forEach((label) => {
+      expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument();
+    });
+
+    const signIn = within(header).getByRole('link', { name: 'Sign In' });
+    expect(signIn).toHaveAttribute('href', '/login');
+    expect(within(header).queryByRole('link', { name: /register/i })).not.toBeInTheDocument();
+    expect(document.querySelectorAll('a[href^="/register"]')).toHaveLength(0);
+    expect(within(header).getAllByRole('button', { name: 'Switch to dark mode' }).length).toBeGreaterThan(0);
+
+    fireEvent.click(signIn);
+    expect(screen.getByRole('heading', { name: 'AgriLink Sign In' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Email Address')).toBeInTheDocument();
+    const passwordInput = screen.getByLabelText('Password');
+    expect(passwordInput).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
+    const registerLinks = [...document.querySelectorAll('a[href^="/register"]')];
+    expect(registerLinks).toHaveLength(1);
+    expect(registerLinks[0]).toHaveTextContent('Create a Buyer or Seller Account');
+    fireEvent.click(registerLinks[0]);
+    expect(screen.getByRole('heading', { name: /Create Account/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Buyer/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Seller/ })).toBeInTheDocument();
+  });
 });
