@@ -137,10 +137,6 @@ export function LoginPage() {
         </svg>
         <span>Create a Buyer or Seller Account</span>
       </Link>
-
-      <p className="auth-login-footer">
-        New to AgriLink? <Link to="/register">Create an account</Link>
-      </p>
     </AuthShowcaseLayout>
   );
 }
