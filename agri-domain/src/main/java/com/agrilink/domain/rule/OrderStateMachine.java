@@ -80,11 +80,15 @@ public final class OrderStateMachine {
         }
     }
 
-    public static boolean restoresStock(OrderStatus target) {
-        return target == OrderStatus.REJECTED || target == OrderStatus.CANCELLED;
+    public static boolean reservesStockOnAccept(OrderStatus current, OrderStatus target) {
+        return current == OrderStatus.PENDING && target == OrderStatus.ACCEPTED;
     }
 
-    public static boolean reservesStockOnRecovery(OrderStatus current, OrderStatus target) {
+    public static boolean restoresStock(OrderStatus current, OrderStatus target) {
+        return current == OrderStatus.ACCEPTED && target == OrderStatus.CANCELLED;
+    }
+
+    public static boolean recoversCancelledOrder(OrderStatus current, OrderStatus target) {
         return current == OrderStatus.CANCELLED && target == OrderStatus.PENDING;
     }
 }

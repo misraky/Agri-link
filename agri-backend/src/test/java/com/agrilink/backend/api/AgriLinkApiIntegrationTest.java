@@ -13,6 +13,7 @@ import com.agrilink.common.enums.*;
 import com.agrilink.domain.model.Category;
 import com.agrilink.domain.model.Product;
 import com.agrilink.domain.model.User;
+import com.agrilink.domain.exception.InsufficientStockException;
 import com.agrilink.domain.port.CategoryRepositoryPort;
 import com.agrilink.domain.port.NotificationRepositoryPort;
 import com.agrilink.domain.port.ProductRepositoryPort;
@@ -294,17 +295,8 @@ class AgriLinkApiIntegrationTest {
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isBadRequest());
 
-        // Order rollback on insufficient stock creates zero notifications
+        // Buyer purchase requests are not stock-checked or reserved on submission
         long beforeFailNotif = notifRepo.countUnread(sellerId);
-        mvc.perform(post("/api/orders")
-                        .header("Authorization", "Bearer " + buyerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(new PlaceOrderRequest(
-                                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("50"))), null, "fail-1"
-                        ))))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("INSUFFICIENT_STOCK"));
-        assertEquals(beforeFailNotif, notifRepo.countUnread(sellerId));
 
         // Successful order creates post-commit notification
         String orderJson = mvc.perform(post("/api/orders")
@@ -489,6 +481,30 @@ class AgriLinkApiIntegrationTest {
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/orders/" + rejectOrderId).header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isNotFound());
+
+        // Buyer may request more than available stock; seller approval fails with 409 INSUFFICIENT_STOCK
+        String overStockJson = mvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new PlaceOrderRequest(
+                                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("50"))),
+                                null, "over-stock-1"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID overStockOrderId = UUID.fromString(mapper.readTree(overStockJson).get("id").asText());
+        mvc.perform(patch("/api/orders/" + overStockOrderId + "/status")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new TransitionOrderRequest(OrderStatus.ACCEPTED, null))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INSUFFICIENT_STOCK"));
+        mvc.perform(patch("/api/orders/" + overStockOrderId + "/status")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(new TransitionOrderRequest(OrderStatus.REJECTED, "Cannot fulfil 50"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
     }
 
     @Test
@@ -519,6 +535,7 @@ class AgriLinkApiIntegrationTest {
         CountDownLatch done = new CountDownLatch(threads);
         AtomicInteger successes = new AtomicInteger();
         AtomicInteger conflicts = new AtomicInteger();
+        Queue<UUID> orderIds = new ConcurrentLinkedQueue<>();
 
         for (int i = 0; i < threads; i++) {
             final int idx = i;
@@ -526,12 +543,13 @@ class AgriLinkApiIntegrationTest {
                 ready.countDown();
                 try {
                     start.await();
-                    orderService.placeOrder(buyer.id(), new PlaceOrderRequest(
+                    var response = orderService.placeOrder(buyer.id(), new PlaceOrderRequest(
                             seller.id(),
                             List.of(new OrderItemRequest(prod.id(), BigDecimal.ONE)),
                             null,
                             "conc-" + sfx + "-" + idx
                     ));
+                    orderIds.add(response.id());
                     successes.incrementAndGet();
                 } catch (Exception ex) {
                     conflicts.incrementAndGet();
@@ -546,8 +564,24 @@ class AgriLinkApiIntegrationTest {
         assertTrue(done.await(30, TimeUnit.SECONDS));
         pool.shutdown();
 
-        assertEquals(50, successes.get(), "Exactly 50 orders should succeed for 50 units of stock");
-        assertEquals(50, conflicts.get(), "Remaining 50 concurrent orders must conflict");
+        assertEquals(100, successes.get(), "All buyer requests should be accepted for seller review regardless of stock");
+        assertEquals(0, conflicts.get(), "Submission must not be blocked by current stock");
+        assertEquals(0, productRepo.findById(prod.id()).orElseThrow().quantity().compareTo(new BigDecimal("50.000")),
+                "Stock must remain unchanged until the seller approves");
+
+        int approved = 0;
+        int notApproved = 0;
+        for (UUID orderId : orderIds) {
+            try {
+                orderService.transitionStatus(seller.id(), Role.SELLER, orderId,
+                        new TransitionOrderRequest(OrderStatus.ACCEPTED, null));
+                approved++;
+            } catch (InsufficientStockException ex) {
+                notApproved++;
+            }
+        }
+        assertEquals(50, approved, "Seller can approve exactly 50 units of stock");
+        assertEquals(50, notApproved, "Remaining approvals must fail on insufficient stock");
         Product reloaded = productRepo.findById(prod.id()).orElseThrow();
         assertEquals(0, reloaded.quantity().compareTo(BigDecimal.ZERO), "Final stock must be exactly zero");
     }

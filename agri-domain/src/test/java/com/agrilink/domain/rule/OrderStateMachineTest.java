@@ -18,14 +18,17 @@ class OrderStateMachineTest {
     }
 
     @Test
-    void sellerRejectRequiresReasonAndRestoresStock() {
+    void sellerRejectRequiresReasonAndOnlyAcceptReservesStock() {
         assertThrows(ValidationException.class, () ->
                 OrderStateMachine.validateTransition(OrderStatus.PENDING, OrderStatus.REJECTED, Role.SELLER, "  "));
         assertDoesNotThrow(() ->
                 OrderStateMachine.validateTransition(OrderStatus.PENDING, OrderStatus.REJECTED, Role.SELLER, "Out of grade A stock"));
-        assertTrue(OrderStateMachine.restoresStock(OrderStatus.REJECTED));
-        assertTrue(OrderStateMachine.restoresStock(OrderStatus.CANCELLED));
-        assertFalse(OrderStateMachine.restoresStock(OrderStatus.COMPLETED));
+        assertTrue(OrderStateMachine.reservesStockOnAccept(OrderStatus.PENDING, OrderStatus.ACCEPTED));
+        assertFalse(OrderStateMachine.reservesStockOnAccept(OrderStatus.CANCELLED, OrderStatus.PENDING));
+        assertTrue(OrderStateMachine.restoresStock(OrderStatus.ACCEPTED, OrderStatus.CANCELLED));
+        assertFalse(OrderStateMachine.restoresStock(OrderStatus.PENDING, OrderStatus.REJECTED));
+        assertFalse(OrderStateMachine.restoresStock(OrderStatus.PENDING, OrderStatus.CANCELLED));
+        assertFalse(OrderStateMachine.restoresStock(OrderStatus.ACCEPTED, OrderStatus.COMPLETED));
     }
 
     @Test
