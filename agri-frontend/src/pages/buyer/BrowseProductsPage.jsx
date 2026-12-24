@@ -110,7 +110,7 @@ export function BrowseProductsPage() {
         onRetry={() => loadProducts()}
       >
         <div className="grid-cards">
-          {result.items.map((p) => <ProductCard key={p.id} product={p} />)}
+          {result.items.map((p) => <ProductCard key={p.id} product={p} showStockStatus={false} />)}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
           <span style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>

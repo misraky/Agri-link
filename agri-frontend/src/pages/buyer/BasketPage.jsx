@@ -70,7 +70,6 @@ export function BasketPage() {
                         type="number"
                         min="0.001"
                         step="0.001"
-                        max={item.availableQuantity}
                         value={item.quantity}
                         onChange={(e) => updateQuantity(item.productId, e.target.value)}
                         style={{ width: 90, padding: 4 }}

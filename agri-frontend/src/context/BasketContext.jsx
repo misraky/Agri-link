@@ -12,7 +12,7 @@ export function BasketProvider({ children }) {
       const existing = prev.find((i) => i.productId === product.id);
       if (existing) {
         return prev.map((i) =>
-          i.productId === product.id ? { ...i, quantity: Math.min(i.quantity + qty, Number(product.quantity)) } : i
+          i.productId === product.id ? { ...i, quantity: i.quantity + qty } : i
         );
       }
       return [
@@ -22,7 +22,6 @@ export function BasketProvider({ children }) {
           productName: product.name,
           unit: product.unit,
           unitPrice: Number(product.price),
-          availableQuantity: Number(product.quantity),
           quantity: qty,
           sellerId: product.seller.id,
           sellerName: product.seller.businessName || product.seller.fullName,

@@ -4,7 +4,7 @@ import { productApi } from '../api/productApi';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrencyEtb } from '../utils/formatters';
 
-export function ProductCard({ product, detailBasePath = '/products', showDescription = false }) {
+export function ProductCard({ product, detailBasePath = '/products', showDescription = false, showStockStatus = true }) {
   const { token } = useAuth();
   const [thumbUrl, setThumbUrl] = useState(null);
   const [imgError, setImgError] = useState(false);
@@ -37,7 +37,7 @@ export function ProductCard({ product, detailBasePath = '/products', showDescrip
     };
   }, [firstImageId, token]);
 
-  const inStock = Number(product.quantity) > 0;
+  const inStock = showStockStatus && Number(product.quantity) > 0;
   const sellerName = product.seller?.businessName || product.seller?.fullName;
 
   return (
@@ -66,9 +66,11 @@ export function ProductCard({ product, detailBasePath = '/products', showDescrip
           {product.categoryName ? (
             <span className="product-card-category-pill">{product.categoryName}</span>
           ) : null}
-          <span className={`product-card-stock-pill ${inStock ? 'is-in-stock' : 'is-out-of-stock'}`}>
-            {inStock ? 'In Stock' : 'Out of Stock'}
-          </span>
+          {showStockStatus ? (
+            <span className={`product-card-stock-pill ${inStock ? 'is-in-stock' : 'is-out-of-stock'}`}>
+              {inStock ? 'In Stock' : 'Out of Stock'}
+            </span>
+          ) : null}
         </div>
 
         <h3 style={{ margin: '6px 0 4px', fontSize: '1.06rem', color: 'var(--heading)' }}>{product.name}</h3>
@@ -81,9 +83,11 @@ export function ProductCard({ product, detailBasePath = '/products', showDescrip
           <p className="product-card-desc">{product.description}</p>
         ) : null}
 
-        <div style={{ fontSize: '0.88rem', color: 'var(--muted)', marginTop: 6 }}>
-          Available: {product.quantity} {product.unit}{product.location ? ` · ${product.location}` : ''}
-        </div>
+        {product.location ? (
+          <div style={{ fontSize: '0.88rem', color: 'var(--muted)', marginTop: 6 }}>
+            {product.location}
+          </div>
+        ) : null}
         {sellerName ? (
           <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
             Seller: {sellerName}
