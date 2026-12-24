@@ -44,7 +44,6 @@ public class OrderService {
         }
 
         List<OrderItem> builtItems = new ArrayList<>();
-        List<Product> postDecrementProducts = new ArrayList<>();
 
         for (OrderItemRequest itemReq : req.items()) {
             Product product = productRepo.findById(itemReq.productId())
@@ -57,15 +56,10 @@ public class OrderService {
                 throw new ValidationException("All items in a purchase request must belong to the selected seller.");
             }
 
-            Product updatedProduct = reserveProductStock(product, itemReq.quantity(), false);
             builtItems.add(OrderItem.create(
                     product.id(), product.name(), product.unit(), product.sellerId(),
                     itemReq.quantity(), product.price()
             ));
-
-            if (updatedProduct != null) {
-                postDecrementProducts.add(updatedProduct);
-            }
         }
 
         Order order = Order.builder(buyerId, req.sellerId())
@@ -82,7 +76,6 @@ public class OrderService {
         ));
 
         eventPublisher.publishEvent(new OrderPlacedEvent(saved.id(), saved.buyerId(), saved.sellerId(), saved.totalAmount()));
-        publishLowStockEvents(postDecrementProducts);
         return DtoMapper.toOrderResponse(saved);
     }
 
@@ -117,17 +110,17 @@ public class OrderService {
         Order updated = existing.transitionTo(req.targetStatus(), actorRole, req.reason());
 
         List<Product> postDecrementProducts = new ArrayList<>();
-        if (OrderStateMachine.reservesStockOnRecovery(previous, req.targetStatus())) {
+        boolean recovering = OrderStateMachine.recoversCancelledOrder(previous, req.targetStatus());
+        if (recovering) {
             validateBuyerCancelledOrder(existing);
+        } else if (OrderStateMachine.reservesStockOnAccept(previous, req.targetStatus())) {
             for (OrderItem item : existing.items()) {
-                Product product = productRepo.findById(item.productId())
-                        .orElseThrow(() -> new NotFoundException("Product not found: " + item.productId()));
-                Product postProduct = reserveProductStock(product, item.quantity(), true);
+                Product postProduct = reserveProductStock(item.productId(), item.quantity());
                 if (postProduct != null) {
                     postDecrementProducts.add(postProduct);
                 }
             }
-        } else if (OrderStateMachine.restoresStock(req.targetStatus())) {
+        } else if (OrderStateMachine.restoresStock(previous, req.targetStatus())) {
             for (OrderItem item : existing.items()) {
                 productRepo.restoreStock(item.productId(), item.quantity());
             }
@@ -135,8 +128,7 @@ public class OrderService {
 
         String historyReason = req.reason() != null && !req.reason().isBlank()
                 ? req.reason().trim()
-                : (OrderStateMachine.reservesStockOnRecovery(previous, req.targetStatus())
-                        ? "Recovered by buyer" : null);
+                : (recovering ? "Recovered by buyer" : null);
 
         Order saved = orderRepo.save(updated);
         orderRepo.saveHistory(new OrderStatusHistory(
@@ -177,17 +169,17 @@ public class OrderService {
         }
     }
 
-    private Product reserveProductStock(Product product, java.math.BigDecimal requestedQty, boolean recovering) {
+    private Product reserveProductStock(UUID productId, java.math.BigDecimal requestedQty) {
+        Product product = productRepo.findById(productId)
+                .orElseThrow(() -> new NotFoundException("Product not found: " + productId));
         if (product.status() != ProductStatus.ACTIVE) {
-            String prefix = recovering ? "Cannot recover order: product '" : "Product '";
-            throw new ValidationException(prefix + product.name() + "' is not currently available.");
+            throw new ValidationException("Cannot accept order: product '" + product.name() + "' is not currently available.");
         }
         boolean decremented = productRepo.decrementStockIfAvailable(product.id(), requestedQty);
         if (!decremented) {
-            String prefix = recovering ? "Cannot recover order: requested " : "Requested ";
             throw new InsufficientStockException(
-                    prefix + requestedQty + " " + product.unit() + " of '" + product.name()
-                            + "' exceeds available stock (" + product.quantity() + ")."
+                    "Cannot accept order: requested " + requestedQty + " " + product.unit() + " of '"
+                            + product.name() + "' exceeds available stock (" + product.quantity() + ")."
             );
         }
         return productRepo.findById(product.id()).orElse(null);

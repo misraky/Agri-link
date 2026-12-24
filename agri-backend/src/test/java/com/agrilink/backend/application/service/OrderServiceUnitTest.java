@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrderServiceUnitTest {
 
     @Test
-    void placesOrderAndRestoresStockOnRejectionWithoutDatabase() {
+    void placesOverStockOrderWithoutReservingAndSellerApprovalChecksStock() {
         UUID sellerId = UUID.randomUUID();
         UUID buyerId = UUID.randomUUID();
         UUID productId = UUID.randomUUID();
@@ -48,24 +48,26 @@ class OrderServiceUnitTest {
 
         OrderService service = new OrderService(orderPort, productPort, publisher);
 
+        // Buyer may request any positive quantity; no stock is reserved on submission
         var orderResp = service.placeOrder(buyerId, new PlaceOrderRequest(
-                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("6"))), "Note", "tok-1"
+                sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("50"))), "Note", "tok-1"
         ));
 
         assertEquals(OrderStatus.PENDING, orderResp.status());
-        assertEquals(new BigDecimal("600.00"), orderResp.totalAmount());
-        assertEquals(new BigDecimal("14"), productPort.findById(productId).orElseThrow().quantity());
+        assertEquals(new BigDecimal("5000.00"), orderResp.totalAmount());
+        assertEquals(new BigDecimal("20"), productPort.findById(productId).orElseThrow().quantity());
         assertEquals(1, publishedEvents.size());
 
-        // Insufficient stock throws 409 domain exception
+        // Seller cannot accept an order above available stock
         assertThrows(InsufficientStockException.class, () ->
-                service.placeOrder(buyerId, new PlaceOrderRequest(
-                        sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("50"))), null, "tok-2"
-                )));
+                service.transitionStatus(sellerId, Role.SELLER, orderResp.id(),
+                        new TransitionOrderRequest(OrderStatus.ACCEPTED, null)));
+        assertEquals(OrderStatus.PENDING, orderPort.findById(orderResp.id()).orElseThrow().status());
+        assertEquals(new BigDecimal("20"), productPort.findById(productId).orElseThrow().quantity());
 
-        // Rejection restores stock
+        // Seller rejects instead; stock still unchanged
         var rejected = service.transitionStatus(sellerId, Role.SELLER, orderResp.id(),
-                new TransitionOrderRequest(OrderStatus.REJECTED, "Out of grade A"));
+                new TransitionOrderRequest(OrderStatus.REJECTED, "Cannot fulfil 50 KG"));
         assertEquals(OrderStatus.REJECTED, rejected.status());
         assertEquals(new BigDecimal("20"), productPort.findById(productId).orElseThrow().quantity());
 
@@ -105,7 +107,7 @@ class OrderServiceUnitTest {
     }
 
     @Test
-    void buyerCanRecoverCancelledOrderWithStockReReservationAndBlocksAdminCancelledRecovery() {
+    void sellerAcceptReservesStockAdminCancelRestoresItAndPendingRecoveryDoesNotTouchStock() {
         UUID sellerId = UUID.randomUUID();
         UUID buyerId = UUID.randomUUID();
         UUID adminId = UUID.randomUUID();
@@ -121,33 +123,31 @@ class OrderServiceUnitTest {
         InMemoryOrderPort orderPort = new InMemoryOrderPort();
         OrderService service = new OrderService(orderPort, productPort, e -> {});
 
-        // Buyer places order for 7 KG -> stock becomes 3
+        // Buyer places order for 7 KG; stock is untouched until the seller accepts
         var orderResp = service.placeOrder(buyerId, new PlaceOrderRequest(
                 sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("7"))), null, "rec-tok-1"
         ));
-        assertEquals(new BigDecimal("3"), productPort.findById(productId).orElseThrow().quantity());
-
-        // Buyer accidentally cancels -> stock restored to 10
-        service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
-                new TransitionOrderRequest(OrderStatus.CANCELLED, "Misclick"));
         assertEquals(new BigDecimal("10"), productPort.findById(productId).orElseThrow().quantity());
 
-        // Buyer recovers order -> back to PENDING and stock re-reserved to 3
+        // Buyer cancels and recovers -> still PENDING, stock untouched
+        service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
+                new TransitionOrderRequest(OrderStatus.CANCELLED, "Misclick"));
         var recovered = service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
                 new TransitionOrderRequest(OrderStatus.PENDING, "Recovered by buyer"));
         assertEquals(OrderStatus.PENDING, recovered.status());
+        assertEquals(new BigDecimal("10"), productPort.findById(productId).orElseThrow().quantity());
+
+        // Seller accepts -> stock becomes 3
+        service.transitionStatus(sellerId, Role.SELLER, orderResp.id(),
+                new TransitionOrderRequest(OrderStatus.ACCEPTED, null));
         assertEquals(new BigDecimal("3"), productPort.findById(productId).orElseThrow().quantity());
 
-        // Cancel again, deplete stock below 7, then recovery fails with 409 InsufficientStockException
-        service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
-                new TransitionOrderRequest(OrderStatus.CANCELLED, "Cancelled again"));
-        productPort.decrementStockIfAvailable(productId, new BigDecimal("5")); // leaves 5 < 7
-        assertThrows(InsufficientStockException.class, () ->
-                service.transitionStatus(buyerId, Role.BUYER, orderResp.id(),
-                        new TransitionOrderRequest(OrderStatus.PENDING, null)));
+        // Admin cancels accepted order -> stock restored to 10
+        service.transitionStatus(adminId, Role.ADMIN, orderResp.id(),
+                new TransitionOrderRequest(OrderStatus.CANCELLED, "Policy hold"));
+        assertEquals(new BigDecimal("10"), productPort.findById(productId).orElseThrow().quantity());
 
-        // Restore stock and verify admin-cancelled order cannot be recovered by buyer
-        productPort.restoreStock(productId, new BigDecimal("5"));
+        // Admin-cancelled pending order cannot be recovered by buyer
         var secondOrder = service.placeOrder(buyerId, new PlaceOrderRequest(
                 sellerId, List.of(new OrderItemRequest(productId, new BigDecimal("2"))), null, "rec-tok-2"
         ));
@@ -156,6 +156,7 @@ class OrderServiceUnitTest {
         assertThrows(ForbiddenException.class, () ->
                 service.transitionStatus(buyerId, Role.BUYER, secondOrder.id(),
                         new TransitionOrderRequest(OrderStatus.PENDING, null)));
+        assertEquals(new BigDecimal("10"), productPort.findById(productId).orElseThrow().quantity());
     }
 
     static class InMemoryProductPort implements ProductRepositoryPort {
