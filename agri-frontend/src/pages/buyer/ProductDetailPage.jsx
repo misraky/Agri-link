@@ -75,16 +75,11 @@ export function ProductDetailPage() {
       setQtyError('Requested quantity must be greater than zero.');
       return;
     }
-    if (num > Number(product.quantity)) {
-      setQtyError(`Only ${product.quantity} ${product.unit} available.`);
-      return;
-    }
     setQtyError('');
     addItem(product, num);
     setAddedMsg(`Added ${num} ${product.unit} of ${product.name} to your request basket.`);
   };
 
-  const inStock = product ? Number(product.quantity) > 0 : false;
   const safeImageIdx = activeImageIdx < imageUrls.length ? activeImageIdx : 0;
 
   return (
@@ -171,13 +166,7 @@ export function ProductDetailPage() {
                       <span className="product-detail-price-unit">per {product.unit}</span>
                     </div>
                   </div>
-                  <span className={`product-detail-stock-badge ${inStock ? 'in-stock' : 'out-of-stock'}`}>
-                    {inStock ? 'In Stock' : 'Out of Stock'}
-                  </span>
                 </div>
-                <p className="product-detail-availability">
-                  Available: {product.quantity} {product.unit}
-                </p>
               </div>
 
               <div className="glass-surface--mint product-detail-seller-card">
@@ -209,7 +198,6 @@ export function ProductDetailPage() {
                     <button
                       type="submit"
                       className="btn btn-primary product-detail-submit-btn"
-                      disabled={!inStock}
                     >
                       Add to Request Basket
                     </button>

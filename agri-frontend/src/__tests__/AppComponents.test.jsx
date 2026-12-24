@@ -5,6 +5,7 @@ import { AsyncButton } from '../components/AsyncButton';
 import { DataStateWrapper } from '../components/DataStateWrapper';
 import { FormField } from '../components/FormField';
 import { LayoutShell } from '../components/LayoutShell';
+import { ProductCard } from '../components/ProductCard';
 import { AuthProvider } from '../context/AuthContext';
 import { BasketProvider } from '../context/BasketContext';
 import { LoginPage } from '../pages/auth/LoginPage';
@@ -1267,8 +1268,7 @@ describe('AgriLink React UI Components', () => {
 
       expect(await screen.findByRole('heading', { name: 'White Magna Teff' })).toBeInTheDocument();
       expect(screen.getByText(/Awi Highland Agro Produce/)).toBeInTheDocument();
-      expect(screen.getByText(/Available: 12 QUINTAL/)).toBeInTheDocument();
-      expect(screen.getByText('In Stock')).toBeInTheDocument();
+      expect(screen.queryByText(/Available:|In Stock|Out of Stock/)).not.toBeInTheDocument();
       expect(container.querySelector('.product-detail-page')).toBeInTheDocument();
       expect(container.querySelectorAll('.glass-surface').length).toBeGreaterThanOrEqual(2);
       expect(container.querySelector('.glass-surface--mint')).toBeInTheDocument();
@@ -1278,13 +1278,13 @@ describe('AgriLink React UI Components', () => {
       fireEvent.click(secondThumb);
       expect(secondThumb).toHaveAttribute('aria-pressed', 'true');
 
-      // Exceeding available stock shows validation error
+      // Buyer may request any quantity regardless of current stock; seller decides on approval
       const qtyInput = screen.getByLabelText('Quantity (QUINTAL)');
       fireEvent.change(qtyInput, { target: { value: '20' } });
       fireEvent.click(screen.getByRole('button', { name: 'Add to Request Basket' }));
-      expect(screen.getByText('Only 12 QUINTAL available.')).toBeInTheDocument();
+      expect(screen.getByText(/Added 20 QUINTAL of White Magna Teff to your request basket\./)).toBeInTheDocument();
 
-      // Valid quantity adds item to basket and enables Open Basket navigation
+      // Another quantity adds item to basket and enables Open Basket navigation
       fireEvent.change(qtyInput, { target: { value: '3' } });
       fireEvent.click(screen.getByRole('button', { name: 'Add to Request Basket' }));
       expect(screen.getByText(/Added 3 QUINTAL of White Magna Teff to your request basket\./)).toBeInTheDocument();
@@ -1798,5 +1798,47 @@ describe('AgriLink React UI Components', () => {
     expect(screen.getByRole('heading', { name: /Create Account/i })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Buyer/ })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Seller/ })).toBeInTheDocument();
+  });
+
+  it('ProductCard hides exact quantity and hides stock badges for buyers', () => {
+    const product = {
+      id: 'p-1',
+      name: 'White Magna Teff',
+      categoryName: 'Cereals and Grains',
+      price: 120,
+      quantity: 45,
+      unit: 'QUINTAL',
+      location: 'Injibara',
+      seller: { businessName: 'Awi Highland Agro Produce' },
+    };
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <AuthProvider>
+          <BasketProvider>
+            <ProductCard product={product} />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('In Stock')).toBeInTheDocument();
+    expect(container.textContent).toContain('Injibara');
+    expect(container.textContent).not.toMatch(/Available:/i);
+    expect(container.textContent).not.toContain('45');
+    expect(screen.getByRole('link', { name: 'View Details' })).toHaveAttribute('href', '/products/p-1');
+
+    rerender(
+      <MemoryRouter>
+        <AuthProvider>
+          <BasketProvider>
+            <ProductCard product={product} showStockStatus={false} />
+          </BasketProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText(/In Stock|Out of Stock/)).not.toBeInTheDocument();
+    expect(container.textContent).toContain('Injibara');
+    expect(container.textContent).not.toContain('45');
   });
 });
