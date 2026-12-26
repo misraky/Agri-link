@@ -13,5 +13,7 @@ public record Notification(
         String referenceType,
         UUID referenceId,
         boolean read,
-        Instant createdAt
+        Instant createdAt,
+        UUID actorId,
+        String actorName
 ) {}

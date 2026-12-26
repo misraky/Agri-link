@@ -66,7 +66,7 @@ public class AdminService {
                 UUID.randomUUID(), adminId, null, "UPDATE_USER_STATUS", "USER", targetUserId,
                 "Changed status to " + newStatus, Instant.now()
         ));
-        eventPublisher.publishEvent(new UserStatusChangedEvent(targetUserId, newStatus));
+        eventPublisher.publishEvent(new UserStatusChangedEvent(targetUserId, newStatus, adminId));
         return DtoMapper.toUserResponse(saved);
     }
 
@@ -118,7 +118,7 @@ public class AdminService {
                 UUID.randomUUID(), adminId, null, "MODERATE_PRODUCT", "PRODUCT", productId,
                 "Set product '" + existing.name() + "' status to " + newStatus, Instant.now()
         ));
-        eventPublisher.publishEvent(new ProductModeratedEvent(productId, existing.sellerId(), existing.name(), newStatus));
+        eventPublisher.publishEvent(new ProductModeratedEvent(productId, existing.sellerId(), existing.name(), newStatus, adminId));
         return DtoMapper.toProductResponse(updated);
     }
 

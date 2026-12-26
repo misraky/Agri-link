@@ -61,7 +61,8 @@ public final class DtoMapper {
 
     public static NotificationResponse toNotificationResponse(Notification n) {
         return new NotificationResponse(
-                n.id(), n.type(), n.title(), n.message(), n.referenceType(), n.referenceId(), n.read(), n.createdAt()
+                n.id(), n.type(), n.title(), n.message(), n.referenceType(), n.referenceId(),
+                n.read(), n.createdAt(), n.actorId(), n.actorName()
         );
     }
 

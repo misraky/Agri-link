@@ -25,9 +25,15 @@ public class NotificationService {
     @Transactional
     public void create(UUID recipientId, NotificationType type, String title, String message,
                        String referenceType, UUID referenceId) {
+        create(recipientId, type, title, message, referenceType, referenceId, null, null);
+    }
+
+    @Transactional
+    public void create(UUID recipientId, NotificationType type, String title, String message,
+                       String referenceType, UUID referenceId, UUID actorId, String actorName) {
         notifRepo.save(new Notification(
                 UUID.randomUUID(), recipientId, type, title, message,
-                referenceType, referenceId, false, Instant.now()
+                referenceType, referenceId, false, Instant.now(), actorId, actorName
         ));
     }
 
@@ -52,7 +58,8 @@ public class NotificationService {
         }
         Notification updated = notifRepo.save(new Notification(
                 n.id(), n.recipientId(), n.type(), n.title(), n.message(),
-                n.referenceType(), n.referenceId(), true, n.createdAt()
+                n.referenceType(), n.referenceId(), true, n.createdAt(),
+                n.actorId(), n.actorName()
         ));
         return DtoMapper.toNotificationResponse(updated);
     }

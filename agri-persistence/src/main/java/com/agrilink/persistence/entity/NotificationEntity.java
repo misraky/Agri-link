@@ -37,6 +37,12 @@ public class NotificationEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "actor_id")
+    private UUID actorId;
+
+    @Column(name = "actor_name", length = 160)
+    private String actorName;
+
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UserEntity getRecipient() { return recipient; }
@@ -55,4 +61,8 @@ public class NotificationEntity {
     public void setRead(boolean read) { this.read = read; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public UUID getActorId() { return actorId; }
+    public void setActorId(UUID actorId) { this.actorId = actorId; }
+    public String getActorName() { return actorName; }
+    public void setActorName(String actorName) { this.actorName = actorName; }
 }
