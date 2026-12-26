@@ -75,7 +75,7 @@ public class OrderService {
                 buyerId, saved.buyerName(), "Purchase request submitted", Instant.now()
         ));
 
-        eventPublisher.publishEvent(new OrderPlacedEvent(saved.id(), saved.buyerId(), saved.sellerId(), saved.totalAmount()));
+        eventPublisher.publishEvent(new OrderPlacedEvent(saved.id(), saved.buyerId(), saved.sellerId(), saved.totalAmount(), buyerId));
         return DtoMapper.toOrderResponse(saved);
     }
 
@@ -145,7 +145,7 @@ public class OrderService {
         eventPublisher.publishEvent(new OrderStatusChangedEvent(
                 saved.id(), saved.buyerId(), saved.sellerId(), saved.status(), actorId
         ));
-        publishLowStockEvents(postDecrementProducts);
+        publishLowStockEvents(postDecrementProducts, actorId);
         return DtoMapper.toOrderResponse(saved);
     }
 
@@ -185,12 +185,12 @@ public class OrderService {
         return productRepo.findById(product.id()).orElse(null);
     }
 
-    private void publishLowStockEvents(List<Product> updatedProducts) {
+    private void publishLowStockEvents(List<Product> updatedProducts, UUID actorId) {
         for (Product updatedProduct : updatedProducts) {
             if (updatedProduct.isLowStock()) {
                 eventPublisher.publishEvent(new LowStockEvent(
                         updatedProduct.id(), updatedProduct.sellerId(),
-                        updatedProduct.name(), updatedProduct.quantity()
+                        updatedProduct.name(), updatedProduct.quantity(), actorId
                 ));
             }
         }

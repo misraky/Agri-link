@@ -320,8 +320,10 @@ class AgriLinkApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode notifArray = mapper.readTree(sellerNotifsJson);
-        String latestMessage = notifArray.get(0).get("message").asText();
-        assertEquals("Order #1 for ETB 600.00 is awaiting your review.", latestMessage);
+        JsonNode latestNotif = notifArray.get(0);
+        String latestMessage = latestNotif.get("message").asText();
+        assertEquals("Order #1 for ETB 600.00 was placed by Buyer One and awaits your review.", latestMessage);
+        assertEquals("Buyer One", latestNotif.get("actorName").asText());
         assertFalse(latestMessage.contains(orderId.toString().substring(0, 8)));
 
         // Duplicate submission token rejected
@@ -404,7 +406,7 @@ class AgriLinkApiIntegrationTest {
         JsonNode sellerNotifsAfterCancel = mapper.readTree(afterCancelNotifs);
         List<String> notifMessages = new ArrayList<>();
         sellerNotifsAfterCancel.forEach(n -> notifMessages.add(n.get("message").asText()));
-        assertTrue(notifMessages.contains("Order cancelled by buyer. Active orders: 1."));
+        assertTrue(notifMessages.contains("Order cancelled by Buyer One. Active orders: 1."));
         assertTrue(notifMessages.stream().noneMatch(m -> m.contains(cancelOrderId.toString().substring(0, 8))));
 
         // Buyer recovers the cancelled order -> back to PENDING, stock re-decremented, seller notified cleanly
@@ -427,7 +429,7 @@ class AgriLinkApiIntegrationTest {
         JsonNode recoverNotifNodes = mapper.readTree(afterRecoverNotifs);
         List<String> recoverMessages = new ArrayList<>();
         recoverNotifNodes.forEach(n -> recoverMessages.add(n.get("message").asText()));
-        assertTrue(recoverMessages.contains("Order #2 was recovered by the buyer and awaits your review."));
+        assertTrue(recoverMessages.contains("Order #2 was recovered by Buyer One and awaits your review."));
 
         // Seller cannot delete an unread notification, must mark it read first, then remove succeeds (buyer gets 403)
         UUID targetNotifId = UUID.fromString(recoverNotifNodes.get(0).get("id").asText());

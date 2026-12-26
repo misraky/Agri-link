@@ -34,6 +34,8 @@ public class NotificationRepositoryAdapter implements NotificationRepositoryPort
         e.setReferenceId(n.referenceId());
         e.setRead(n.read());
         e.setCreatedAt(n.createdAt());
+        e.setActorId(n.actorId());
+        e.setActorName(n.actorName());
         return toDomain(notifJpa.save(e));
     }
 
@@ -69,7 +71,7 @@ public class NotificationRepositoryAdapter implements NotificationRepositoryPort
         return new Notification(
                 e.getId(), e.getRecipient().getId(), e.getType(), e.getTitle(),
                 e.getMessage(), e.getReferenceType(), e.getReferenceId(),
-                e.isRead(), e.getCreatedAt()
+                e.isRead(), e.getCreatedAt(), e.getActorId(), e.getActorName()
         );
     }
 }

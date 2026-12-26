@@ -15,7 +15,9 @@ public final class NotificationDtos {
             String referenceType,
             UUID referenceId,
             boolean read,
-            Instant createdAt
+            Instant createdAt,
+            UUID actorId,
+            String actorName
     ) {}
 
     public record UnreadCountResponse(long unreadCount) {}
