@@ -106,6 +106,11 @@ export function NotificationsPage() {
             <p style={{ margin: '6px 0' }}>
               {formatNotificationMessage(n, orderNumbers, orderStatusById)}
             </p>
+            {n.actorName && (
+              <p style={{ margin: '0 0 6px', fontSize: '0.85rem', color: 'var(--muted)' }}>
+                Action by <strong>{n.actorName}</strong>
+              </p>
+            )}
             <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
               {!n.read ? (
                 <AsyncButton

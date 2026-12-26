@@ -578,20 +578,24 @@ describe('AgriLink React UI Components', () => {
       {
         id: 'n1',
         title: 'New purchase request received',
-        message: 'Order #aaaaaaaa for ETB 500.00 is awaiting your review.',
+        message: 'Order #aaaaaaaa for ETB 500.00 was placed by Buyer One and awaits your review.',
         referenceType: 'ORDER',
         referenceId: activeOrderId,
         read: false,
         createdAt: '2026-12-17T10:00:00Z',
+        actorId: 'b1',
+        actorName: 'Buyer One',
       },
       {
         id: 'n2',
         title: 'Order status updated',
-        message: 'Order #7a6d78d2 transitioned to CANCELLED.',
+        message: 'Order #7a6d78d2 transitioned to CANCELLED by Seller One.',
         referenceType: 'ORDER',
         referenceId: cancelledOrderId,
         read: false,
         createdAt: '2026-12-17T09:55:00Z',
+        actorId: 's1',
+        actorName: 'Seller One',
       },
     ];
 
@@ -629,9 +633,12 @@ describe('AgriLink React UI Components', () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText('Order #1 for ETB 500.00 is awaiting your review.')).toBeInTheDocument()
+      expect(screen.getByText('Order #1 for ETB 500.00 was placed by Buyer One and awaits your review.')).toBeInTheDocument()
     );
-    expect(screen.getByText('Order transitioned to CANCELLED.')).toBeInTheDocument();
+    expect(screen.getByText('Order transitioned to CANCELLED by Seller One.')).toBeInTheDocument();
+    expect(screen.getAllByText(/Action by/)).toHaveLength(2);
+    expect(screen.getByText('Buyer One')).toBeInTheDocument();
+    expect(screen.getByText('Seller One')).toBeInTheDocument();
     expect(screen.queryByText(/7a6d78d2/)).not.toBeInTheDocument();
     expect(screen.queryByText(/aaaaaaaa/)).not.toBeInTheDocument();
 
@@ -646,8 +653,8 @@ describe('AgriLink React UI Components', () => {
 
     // Removing the read notification sends DELETE and clears it from the seller's list
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    await waitFor(() => expect(screen.queryByText('Order transitioned to CANCELLED.')).not.toBeInTheDocument());
-    expect(screen.getByText('Order #1 for ETB 500.00 is awaiting your review.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Order transitioned to CANCELLED by Seller One.')).not.toBeInTheDocument());
+    expect(screen.getByText('Order #1 for ETB 500.00 was placed by Buyer One and awaits your review.')).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/notifications/n2'),
       expect.objectContaining({ method: 'DELETE' })
